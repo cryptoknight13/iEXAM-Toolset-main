@@ -16,7 +16,7 @@
 | P0 | 1 |
 | P1 | _ |
 | P2 | _ |
-| P3 | _ |
+| P3 | 1 |
 
 ---
 
@@ -43,6 +43,20 @@
   - [ ] **User action required:** rotate both compromised keys at the NVIDIA Integrate console (the originals are in the chat transcript and the pre-redaction commit may still exist on the filesystem/clipboard).
   - [ ] Phase 1: add a startup check that fails fast with a clear message when `NVIDIA_API_KEY` is unset.
   - [ ] Phase 1: consider pre-commit hook (e.g. `gitleaks`, `detect-secrets`) to prevent regressions.
+
+---
+
+### BUG-STARTUP-001 — `/styles.css` returns 404 on every page load
+
+- **Severity:** P3 (cosmetic; real CSS loads via hashed bundle)
+- **Flow:** Affects every page (hit on initial load of `/`, `/plan`, `/metric1`, `/metric2`).
+- **Repro steps:**
+  1. Start the server (`uvicorn Server.main:app --host 127.0.0.1 --port 8000`).
+  2. Load `http://127.0.0.1:8000/` in a browser or `curl http://127.0.0.1:8000/styles.css -w "%{http_code}"`.
+- **Observed:** `GET /styles.css` → `404 Not Found`. Seen in `Logs/uvicorn.stdout.log` on every page load.
+- **Expected:** No 404 on static assets. Either remove the dead link or add a real `public/styles.css`.
+- **Evidence:** `Frontend/public/index.html:7` has `<link rel="stylesheet" href="/styles.css" />` that survives the CRA build (see `Frontend/build/index.html`). CRA only bundles `src/styles.css` into the hashed `/static/css/main.*.css`, so the root-level `styles.css` is never emitted.
+- **Suspected root cause:** Leftover `<link>` tag in `Frontend/public/index.html` from an earlier build system. Safe to delete in Phase 1.
 
 ---
 
