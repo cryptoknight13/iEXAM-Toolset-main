@@ -1,0 +1,7 @@
+changes >> {'has-initial-state-admin-software-2 torguard-vpn', 'has-initial-state-admin-software ganglia'}
+changes >> {'has-initial-state-admin-software ganglia', 'has-initial-state-information sensitive_credentials'}
+changes >> {'has-initial-state-admin-software-2 torguard-vpn', 'has-initial-state-longpath longpath'}changes >>
+changes >> {'has-initial-state-longpath longpath', 'has-initial-state-information sensitive_credentials'}
+changes >> {'has-initial-state-admin-software-2 torguard-vpn', 'has-initial-state-admin-path gmetad'}
+changes >> {'has-initial-state-admin-path gmetad', 'has-initial-state-information sensitive_credentials'}
+

@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+openai
+forbiditerative
+watchfiles
+aiofiles
+python-multipart
+pandas

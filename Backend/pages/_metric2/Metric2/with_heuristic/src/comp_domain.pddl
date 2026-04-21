@@ -1,0 +1,360 @@
+(define (domain compiled_domain)
+    (:requirements :strips :typing)
+    (:types accesstoken admindata adminserver adversary attack buffer code config connection cstring daemon dnsserver environment file ftpserver function functionality location loginpage malserver malsoftware object path pathname request response software sqlserver version webserver)
+    (:predicates (access-admin ?acc3 - accesstoken)  (access-db ?acc1 - accesstoken)  (access-dns ?acc5 - accesstoken)  (access-ftp ?acc2 - accesstoken)  (access-granted-to-admin ?server - adminserver ?acc3 - accesstoken)  (access-granted-to-db ?sql - sqlserver ?acc1 - accesstoken)  (access-granted-to-ftp ?server - ftpserver ?acc2 - accesstoken)  (access-login-page-via-software ?page - loginpage)  (access-to-admin-server-3 ?s5 - software ?attacker - adversary ?serv4 - adminserver)  (access-to-admin-software ?sofware - software ?attacker - adversary)  (access-to-admin-software-2 ?sofware - software ?version - version ?attacker - adversary)  (access-to-avatar ?software - software ?version - version ?attacker - adversary)  (access-to-dns-server ?server - dnsserver ?attacker - adversary ?internet - connection)  (access-to-dns-software ?software - software ?attacker - adversary)  (access-to-exe-file ?file - file ?directory - location ?request - request)  (access-to-sql-server ?sql - sqlserver ?attacker - adversary ?internet - connection)  (access-to-sql-server-2 ?sql - sqlserver ?attacker - adversary)  (access-to-sql-software ?software - software ?attacker - adversary)  (access-to-sql-software-2 ?sql - sqlserver ?software - software ?version - version ?attacker - adversary)  (access-to-sql-software-5 ?s6 - software ?v6 - version ?serv2 - sqlserver)  (access-to-web-server ?web - webserver ?attacker - adversary ?internet - connection)  (access-to-web-software ?software - software ?attacker - adversary)  (access-web ?acc4 - accesstoken)  (act_mode) (admin-attack ?attack - attack)  (admin-code ?c4 - code)  (admin-code-2 ?c5 - code)  (admin-file ?file - file)  (admin-function ?function - function)  (admin-path ?path - path)  (admin-server ?server - adminserver)  (admin-software ?software - software)  (admin-software-2 ?software - software)  (admin-software-3 ?s5 - software)  (admin-software-4 ?s4 - software)  (admin-version ?version - version)  (admin-version-2 ?version - version)  (admin-version-4 ?v4 - version)  (attacker ?attacker - adversary)  (attacker-executes-arbitrary-code ?c4 - code ?serv4 - adminserver ?attacker - adversary)  (attacker-executes-arbitrary-code-in-http ?c5 - code ?s5 - software ?serv4 - adminserver ?attacker - adversary)  (attacker-executes-malicious-sql-code-in-postgresql ?attacker - adversary ?c3 - code ?s3 - software ?v3 - version)  (attacker-exploits-server ?serv2 - sqlserver ?s6 - software ?v6 - version)  (attacker-exploits-vulnerable-software ?sql - sqlserver ?s3 - software ?v3 - version ?access - accesstoken ?internet - connection)  (attacker-gains-elevated-permissions ?s3 - software ?v3 - version ?attacker - adversary ?flaw - malsoftware ?internet - connection)  (attacker-gains-elevated-privileges-in-admin-software ?s4 - software ?v4 - version ?attacker - adversary ?serv4 - adminserver)  (attacker-injects-additional-fields ?obj - object ?string - cstring ?s6 - software ?v6 - version ?serv2 - sqlserver)  (attacker-with-user-account ?attacker - adversary)  (buffer-overflow ?buffer - buffer)  (compromised-admin-server ?compserv - adminserver)  (compromised-dns-server ?compserv - dnsserver)  (compromised-ftp-server ?compserv - ftpserver)  (compromised-sql-server ?compserv - sqlserver)  (compromised-web-server ?compserv - webserver)  (configuration ?config - config)  (connected-to-admin ?serv4 - adminserver)  (connected-to-db ?sql - sqlserver)  (connected-to-dns ?server - dnsserver)  (connected-to-ftp ?server - ftpserver)  (connected-to-web ?web - webserver)  (directory ?directory - location)  (dns-attack ?attack - attack)  (dns-code ?code - code)  (dns-server ?server - dnsserver)  (dns-software ?software - software)  (dns-version ?version - version)  (dos-attack-execution ?server - adminserver ?attack - attack ?attacker - adversary)  (dos-attack-in-dns ?server - dnsserver ?attack - attack)  (download-data ?data - admindata ?attacker - adversary)  (exe-file ?file - file)  (execute-code ?web - webserver ?code - code)  (execute-code-in-dns ?server - dnsserver ?code - code)  (execute-code-in-login-feild ?code - code)  (execute-file-in-config ?file - file ?config - config)  (execute-unauthorized-requests ?env - environment ?attack - attack ?sql - sqlserver ?attacker - adversary)  (execution-success ?server - ftpserver ?code - code ?attacker - adversary)  (exploited ?software - software ?buffer - buffer)  (ftp-code ?code - code)  (ftp-file ?file - file)  (ftp-functionality ?functionality - functionality)  (ftp-server ?server - ftpserver)  (ftp-software ?software - software)  (ftp-version ?version - version)  (functionality-exploited ?file - file ?functionality - functionality)  (go-object ?obj - object)  (goal_reached) (has-authentication ?server - ftpserver ?attacker - adversary ?internet - connection)  (has-connected ?web - webserver ?sql - sqlserver ?amdin - adminserver ?ftp - ftpserver ?dns - dnsserver)  (has-upload-exe-extension ?file - file ?directory - location ?attacker - adversary)  (has-upload-file ?file - file ?attacker - adversary ?functionality - functionality)  (information ?data - admindata)  (init_change_mode) (login-field) (login-page ?page - loginpage)  (longpath ?pathname - pathname)  (move-to-admin ?server - adminserver)  (move-to-admin-via-dns ?admin - adminserver ?dns - dnsserver)  (move-to-database ?sql - sqlserver)  (move-to-ftp ?server - ftpserver)  (reach-to-db ?sql - sqlserver)  (reach-to-ftp ?server - ftpserver)  (reach-to-web ?web - webserver)  (remote-access ?internet - connection)  (replace-daemond ?daemon - daemon ?malserv - malserver ?sql - sqlserver ?attacker - adversary)  (request-ftp ?request - request)  (request-to-service ?file - file ?path - path ?function - function)  (response-dns ?response - response)  (specific-cstring ?string - cstring)  (sql-attack ?attack - attack)  (sql-code ?code - code)  (sql-code-2 ?c3 - code)  (sql-daemon ?daemon - daemon)  (sql-env ?env - environment)  (sql-file ?file - file)  (sql-flaw ?flaw - malsoftware)  (sql-injection ?file - file ?software - software)  (sql-malicious-server ?malserv - malserver)  (sql-server ?sql - sqlserver)  (sql-software ?software - software)  (sql-software-2 ?software - software)  (sql-software-3 ?s3 - software)  (sql-software-5 ?s6 - software)  (sql-version ?version - version)  (sql-version-2 ?version - version)  (sql-version-3 ?v3 - version)  (sql-version-5 ?v6 - version)  (use-software ?software - software ?attacker - adversary)  (web-code ?code - code)  (web-file ?file - file)  (web-server ?web - webserver)  (web-software ?software - software)  (web-version ?version - version))
+    (:action access-to-admin-server
+        :parameters (?serv1 - webserver ?serv4 - adminserver ?access - accesstoken)
+        :precondition (and (access-admin ?access) (reach-to-web ?serv1) (admin-server ?serv4) (act_mode))
+        :effect (and (connected-to-admin ?serv4))
+    )
+     (:action access-to-database-server
+        :parameters (?serv1 - webserver ?serv2 - sqlserver ?access - accesstoken)
+        :precondition (and (sql-server ?serv2) (reach-to-web ?serv1) (access-db ?access) (act_mode))
+        :effect (and (connected-to-db ?serv2))
+    )
+     (:action access-to-dns-server
+        :parameters (?serv1 - webserver ?serv5 - dnsserver ?access - accesstoken)
+        :precondition (and (access-dns ?access) (dns-server ?serv5) (reach-to-web ?serv1) (act_mode))
+        :effect (and (connected-to-dns ?serv5))
+    )
+     (:action access-to-ftp-server
+        :parameters (?serv1 - webserver ?serv3 - ftpserver ?access - accesstoken)
+        :precondition (and (access-ftp ?access) (reach-to-web ?serv1) (ftp-server ?serv3) (act_mode))
+        :effect (and (connected-to-ftp ?serv3))
+    )
+     (:action access-to-webserver
+        :parameters (?serv1 - webserver ?serv2 - sqlserver ?serv3 - adminserver ?serv4 - ftpserver ?serv5 - dnsserver ?access - accesstoken ?internet - connection)
+        :precondition (and (remote-access ?internet) (web-server ?serv1) (access-web ?access) (dns-server ?serv5) (has-connected ?serv1 ?serv2 ?serv3 ?serv4 ?serv5) (act_mode))
+        :effect (and (connected-to-web ?serv1))
+    )
+     (:action attacker-accessing-execuatble-extention-via-direct-request
+        :parameters (?f4 - file ?directory - location ?attacker - adversary ?request - request)
+        :precondition (and (exe-file ?f4) (request-ftp ?request) (has-upload-exe-extension ?f4 ?directory ?attacker) (directory ?directory) (act_mode))
+        :effect (and (access-to-exe-file ?f4 ?directory ?request))
+    )
+     (:action attacker-changes-server-configuration
+        :parameters (?serv1 - webserver ?f1 - file ?s1 - software ?config - config ?attacker - adversary)
+        :precondition (and (configuration ?config) (access-to-web-software ?s1 ?attacker) (web-file ?f1) (act_mode))
+        :effect (and (execute-file-in-config ?f1 ?config))
+    )
+     (:action attacker-compromised-admin-server
+        :parameters (?serv4 - adminserver ?c4 - code ?attacker - adversary)
+        :precondition (and (attacker-executes-arbitrary-code ?c4 ?serv4 ?attacker) (act_mode))
+        :effect (and (compromised-admin-server ?serv4))
+    )
+     (:action attacker-compromised-admin-server-via-dns-server
+        :parameters (?serv4 - adminserver ?serv5 - dnsserver ?attacker - adversary ?data - admindata)
+        :precondition (and (download-data ?data ?attacker) (act_mode))
+        :effect (and (compromised-admin-server ?serv4))
+    )
+     (:action attacker-compromised-admin-server-via-ftp-server
+        :parameters (?serv4 - adminserver ?c5 - code ?s5 - software ?attacker - adversary)
+        :precondition (and (attacker-executes-arbitrary-code-in-http ?c5 ?s5 ?serv4 ?attacker) (act_mode))
+        :effect (and (compromised-admin-server ?serv4))
+    )
+     (:action attacker-compromised-admin-server-via-web-server
+        :parameters (?serv4 - adminserver ?attacker - adversary ?attack - attack)
+        :precondition (and (dos-attack-execution ?serv4 ?attack ?attacker) (act_mode))
+        :effect (and (compromised-admin-server ?serv4))
+    )
+     (:action attacker-compromised-database-server-via-dns
+        :parameters (?s6 - software ?v6 - version ?attacker - adversary ?serv2 - sqlserver ?obj - object ?string - cstring)
+        :precondition (and (attacker-injects-additional-fields ?obj ?string ?s6 ?v6 ?serv2) (act_mode))
+        :effect (and (compromised-sql-server ?serv2))
+    )
+     (:action attacker-compromised-dns-server
+        :parameters (?serv5 - dnsserver ?c4 - code ?attack - attack)
+        :precondition (and (execute-code-in-dns ?serv5 ?c4) (act_mode))
+        :effect (and (compromised-dns-server ?serv5))
+    )
+     (:action attacker-compromised-ftp-server
+        :parameters (?serv3 - ftpserver ?c3 - code ?attacker - adversary)
+        :precondition (and (execution-success ?serv3 ?c3 ?attacker) (attacker ?attacker) (ftp-server ?serv3) (act_mode))
+        :effect (and (compromised-ftp-server ?serv3))
+    )
+     (:action attacker-compromises-database-server
+        :parameters (?serv2 - sqlserver ?c2 - code ?attacker - adversary)
+        :precondition (and (execute-code-in-login-feild ?c2) (attacker ?attacker) (sql-server ?serv2) (act_mode))
+        :effect (and (compromised-sql-server ?serv2))
+    )
+     (:action attacker-compromises-database-server-using-malicious-sql
+        :parameters (?sql - sqlserver ?c3 - code ?attacker - adversary ?s3 - software ?v3 - version)
+        :precondition (and (attacker ?attacker) (sql-server ?sql) (attacker-executes-malicious-sql-code-in-postgresql ?attacker ?c3 ?s3 ?v3) (act_mode))
+        :effect (and (compromised-sql-server ?sql))
+    )
+     (:action attacker-compromises-database-server-using-ssrf
+        :parameters (?sql - sqlserver ?attacker - adversary ?env - environment ?attack - attack)
+        :precondition (and (execute-unauthorized-requests ?env ?attack ?sql ?attacker) (act_mode))
+        :effect (and (compromised-sql-server ?sql))
+    )
+     (:action attacker-connected-to-admin-server-software
+        :parameters (?serv4 - adminserver ?s4 - software ?v4 - version ?internet - connection ?attacker - adversary ?access - accesstoken)
+        :precondition (and (attacker ?attacker) (remote-access ?internet) (admin-version ?v4) (access-granted-to-admin ?serv4 ?access) (move-to-admin ?serv4) (admin-software ?s4) (act_mode))
+        :effect (and (access-to-admin-software ?s4 ?attacker))
+    )
+     (:action attacker-connected-to-database-server-to-exploits-cve-2020-13295
+        :parameters (?web - webserver ?sql - sqlserver ?attacker - adversary ?env - environment)
+        :precondition (and (sql-server ?sql) (compromised-web-server ?web) (attacker ?attacker) (act_mode))
+        :effect (and (access-to-sql-server-2 ?sql ?attacker))
+    )
+     (:action attacker-connected-to-dns-server-to-exploit-cve-2017-14491
+        :parameters (?serv1 - webserver ?serv5 - dnsserver ?attacker - adversary ?internet - connection ?access - accesstoken)
+        :precondition (and (remote-access ?internet) (attacker ?attacker) (dns-server ?serv5) (access-dns ?access) (act_mode))
+        :effect (and (access-to-dns-server ?serv5 ?attacker ?internet))
+    )
+     (:action attacker-connected-to-software-to-access-avatar-functionality
+        :parameters (?serv1 - webserver ?serv3 - ftpserver ?s3 - software ?v3 - version ?attacker - adversary ?access - accesstoken)
+        :precondition (and (access-granted-to-ftp ?serv3 ?access) (ftp-version ?v3) (attacker ?attacker) (ftp-server ?serv3) (move-to-ftp ?serv3) (ftp-software ?s3) (act_mode))
+        :effect (and (access-to-avatar ?s3 ?v3 ?attacker))
+    )
+     (:action attacker-connected-to-vulnerable-software
+        :parameters (?serv5 - dnsserver ?s5 - software ?v5 - version ?attacker - adversary ?internet - connection)
+        :precondition (and (dns-software ?s5) (dns-version ?v5) (access-to-dns-server ?serv5 ?attacker ?internet) (act_mode))
+        :effect (and (access-to-dns-software ?s5 ?attacker))
+    )
+     (:action attacker-connected-to-vulnerable-software-version
+        :parameters (?serv2 - sqlserver ?s2 - software ?v2 - version ?f2 - file ?attacker - adversary ?internet - connection ?access - accesstoken)
+        :precondition (and (sql-version ?v2) (access-granted-to-db ?serv2 ?access) (sql-file ?f2) (move-to-database ?serv2) (sql-software ?s2) (attacker ?attacker) (remote-access ?internet) (act_mode))
+        :effect (and (access-to-sql-software ?s2 ?attacker) (access-to-sql-server ?serv2 ?attacker ?internet))
+    )
+     (:action attacker-connected-to-web-server-exploits-cve-2015-1635
+        :parameters (?serv1 - webserver ?attacker - adversary ?internet - connection)
+        :precondition (and (connected-to-web ?serv1) (attacker ?attacker) (remote-access ?internet) (web-server ?serv1) (act_mode))
+        :effect (and (access-to-web-server ?serv1 ?attacker ?internet))
+    )
+     (:action attacker-connects-to-software-cve-2020-0688
+        :parameters (?serv3 - ftpserver ?serv4 - adminserver ?s5 - software ?internet - connection ?attacker - adversary)
+        :precondition (and (compromised-ftp-server ?serv3) (attacker ?attacker) (admin-software-3 ?s5) (connected-to-admin ?serv4) (remote-access ?internet) (act_mode))
+        :effect (and (access-to-admin-server-3 ?s5 ?attacker ?serv4))
+    )
+     (:action attacker-downloads-data-from-admin-server
+        :parameters (?s4 - software ?v4 - version ?admin - adminserver ?attacker - adversary ?data - admindata)
+        :precondition (and (information ?data) (access-to-admin-software-2 ?s4 ?v4 ?attacker) (act_mode))
+        :effect (and (download-data ?data ?attacker))
+    )
+     (:action attacker-execute-code-to-compromise-web-server
+        :parameters (?c1 - code ?serv1 - webserver)
+        :precondition (and (execute-code ?serv1 ?c1) (web-server ?serv1) (act_mode))
+        :effect (and (compromised-web-server ?serv1))
+    )
+     (:action attacker-executes-arbitrary-code-in-admin-server
+        :parameters (?serv4 - adminserver ?s4 - software ?v4 - version ?internet - connection ?attacker - adversary ?c4 - code)
+        :precondition (and (remote-access ?internet) (admin-code ?c4) (attacker-gains-elevated-privileges-in-admin-software ?s4 ?v4 ?attacker ?serv4) (act_mode))
+        :effect (and (attacker-executes-arbitrary-code ?c4 ?serv4 ?attacker))
+    )
+     (:action attacker-executes-arbitrary-code-remotely
+        :parameters (?serv4 - adminserver ?s5 - software ?attacker - adversary ?c5 - code)
+        :precondition (and (access-to-admin-server-3 ?s5 ?attacker ?serv4) (admin-code-2 ?c5) (act_mode))
+        :effect (and (attacker-executes-arbitrary-code-in-http ?c5 ?s5 ?serv4 ?attacker))
+    )
+     (:action attacker-executes-arbitrary-code-via-crafted-dns-response
+        :parameters (?serv5 - dnsserver ?s5 - software ?c4 - code ?buffer - buffer ?response - response ?attack - attack)
+        :precondition (and (response-dns ?response) (exploited ?s5 ?buffer) (dos-attack-in-dns ?serv5 ?attack) (dns-code ?c4) (act_mode))
+        :effect (and (execute-code-in-dns ?serv5 ?c4))
+    )
+     (:action attacker-executes-malicious-sql-code
+        :parameters (?sql - sqlserver ?s3 - software ?v3 - version ?attacker - adversary ?flaw - malsoftware ?c3 - code ?internet - connection)
+        :precondition (and (sql-server ?sql) (sql-code-2 ?c3) (attacker-gains-elevated-permissions ?s3 ?v3 ?attacker ?flaw ?internet) (act_mode))
+        :effect (and (attacker-executes-malicious-sql-code-in-postgresql ?attacker ?c3 ?s3 ?v3))
+    )
+     (:action attacker-executes-malicious-sql-code-in-login-field
+        :parameters (?c2 - code)
+        :precondition (and (sql-code ?c2) (login-field) (act_mode))
+        :effect (and (execute-code-in-login-feild ?c2))
+    )
+     (:action attacker-exploits-the-network-services
+        :parameters (?s5 - software ?attacker - adversary ?buffer - buffer)
+        :precondition (and (buffer-overflow ?buffer) (access-to-dns-software ?s5 ?attacker) (act_mode))
+        :effect (and (exploited ?s5 ?buffer))
+    )
+     (:action attacker-exploits-vulnerable-software-version
+        :parameters (?serv1 - webserver ?s1 - software ?v1 - version ?attacker - adversary ?internet - connection)
+        :precondition (and (access-to-web-server ?serv1 ?attacker ?internet) (web-version ?v1) (web-server ?serv1) (web-software ?s1) (act_mode))
+        :effect (and (access-to-web-software ?s1 ?attacker))
+    )
+     (:action attacker-exploits-vulnerable-software-version-in-admin-server
+        :parameters (?serv4 - adminserver ?serv5 - dnsserver ?s4 - software ?v4 - version ?internet - connection ?attacker - adversary)
+        :precondition (and (admin-software-2 ?s4) (admin-version-2 ?v4) (move-to-admin-via-dns ?serv4 ?serv5) (act_mode))
+        :effect (and (access-to-admin-software-2 ?s4 ?v4 ?attacker))
+    )
+     (:action attacker-exploits-vulnerable-software-version-in-admin-server-cve-2019-0211
+        :parameters (?serv4 - adminserver ?s4 - software ?v4 - version ?internet - connection ?attacker - adversary)
+        :precondition (and (attacker ?attacker) (connected-to-admin ?serv4) (remote-access ?internet) (admin-software-4 ?s4) (admin-version-4 ?v4) (act_mode))
+        :effect (and (attacker-gains-elevated-privileges-in-admin-software ?s4 ?v4 ?attacker ?serv4))
+    )
+     (:action attacker-exploits-vulnerable-software-version-in-database-server
+        :parameters (?sql - sqlserver ?attacker - adversary ?soft - software ?ver - version)
+        :precondition (and (sql-version-2 ?ver) (sql-software-2 ?soft) (access-to-sql-server-2 ?sql ?attacker) (act_mode))
+        :effect (and (access-to-sql-software-2 ?sql ?soft ?ver ?attacker))
+    )
+     (:action attacker-exploits-vulnerable-software-version-in-db-server
+        :parameters (?serv2 - sqlserver ?s6 - software ?v6 - version)
+        :precondition (and (attacker-exploits-server ?serv2 ?s6 ?v6) (act_mode))
+        :effect (and (access-to-sql-software-5 ?s6 ?v6 ?serv2))
+    )
+     (:action attacker-gains-access-to-file-in-software
+        :parameters (?serv4 - adminserver ?s4 - software ?f5 - file ?path - path ?function - function ?attacker - adversary ?access - accesstoken)
+        :precondition (and (admin-path ?path) (access-granted-to-admin ?serv4 ?access) (admin-function ?function) (admin-file ?f5) (access-to-admin-software ?s4 ?attacker) (act_mode))
+        :effect (and (request-to-service ?f5 ?path ?function))
+    )
+     (:action attacker-gains-access-to-login-field
+        :parameters (?c2 - code ?serv2 - sqlserver ?page - loginpage)
+        :precondition (and (sql-code ?c2) (sql-server ?serv2) (access-login-page-via-software ?page) (act_mode))
+        :effect (and (login-field))
+    )
+     (:action attacker-gains-elevated-privileges
+        :parameters (?sql - sqlserver ?s3 - software ?v3 - version ?internet - connection ?attacker - adversary ?flaw - malsoftware ?access - accesstoken)
+        :precondition (and (attacker-with-user-account ?attacker) (sql-flaw ?flaw) (attacker-exploits-vulnerable-software ?sql ?s3 ?v3 ?access ?internet) (act_mode))
+        :effect (and (attacker-gains-elevated-permissions ?s3 ?v3 ?attacker ?flaw ?internet))
+    )
+     (:action attacker-gains-privileges-by-executing-malicious-file
+        :parameters (?serv1 - webserver ?f1 - file ?c1 - code ?config - config)
+        :precondition (and (execute-file-in-config ?f1 ?config) (web-code ?c1) (act_mode))
+        :effect (and (execute-code ?serv1 ?c1) (not (execute-file-in-config ?f1 ?config)) (not (configuration ?config)) (not (web-file ?f1)))
+    )
+     (:action attacker-gets-privilige-to-execute-arbitrary-code-in-ftp-server
+        :parameters (?f4 - file ?c3 - code ?serv3 - ftpserver ?directory - location ?request - request ?attacker - adversary)
+        :precondition (and (access-to-exe-file ?f4 ?directory ?request) (ftp-code ?c3) (act_mode))
+        :effect (and (execution-success ?serv3 ?c3 ?attacker))
+    )
+     (:action attacker-has-authentication-access
+        :parameters (?f3 - file ?serv3 - ftpserver ?attacker - adversary ?functionality - functionality ?internet - connection)
+        :precondition (and (has-upload-file ?f3 ?attacker ?functionality) (ftp-server ?serv3) (functionality-exploited ?f3 ?functionality) (act_mode))
+        :effect (and (has-authentication ?serv3 ?attacker ?internet))
+    )
+     (:action attacker-initiates-dos-attack
+        :parameters (?serv5 - dnsserver ?s5 - software ?buffer - buffer ?attack - attack)
+        :precondition (and (exploited ?s5 ?buffer) (dns-attack ?attack) (dns-server ?serv5) (act_mode))
+        :effect (and (dos-attack-in-dns ?serv5 ?attack))
+    )
+     (:action attacker-moves-to-admin-server-exploits-cve-2009-0241
+        :parameters (?serv1 - webserver ?serv4 - adminserver ?s1 - software ?v1 - version ?access - accesstoken)
+        :precondition (and (web-version ?v1) (web-software ?s1) (compromised-web-server ?serv1) (access-admin ?access) (act_mode))
+        :effect (and (access-granted-to-admin ?serv4 ?access) (move-to-admin ?serv4))
+    )
+     (:action attacker-moves-to-admin-server-exploits-cve-2022-37835
+        :parameters (?serv5 - dnsserver ?serv4 - adminserver ?access - accesstoken)
+        :precondition (and (access-admin ?access) (compromised-dns-server ?serv5) (act_mode))
+        :effect (and (move-to-admin-via-dns ?serv4 ?serv5))
+    )
+     (:action attacker-moves-to-database-server-exploits-cve-2014-1466
+        :parameters (?serv1 - webserver ?serv2 - sqlserver ?s1 - software ?v1 - version ?access - accesstoken)
+        :precondition (and (compromised-web-server ?serv1) (sql-server ?serv2) (web-software ?s1) (web-server ?serv1) (access-db ?access) (web-version ?v1) (act_mode))
+        :effect (and (access-granted-to-db ?serv2 ?access) (move-to-database ?serv2) (not (web-version ?v1)) (not (web-software ?s1)))
+    )
+     (:action attacker-moves-to-database-server-exploits-cve-2018-1058
+        :parameters (?sql - sqlserver ?s3 - software ?v3 - version ?access - accesstoken ?internet - connection)
+        :precondition (and (remote-access ?internet) (sql-software-3 ?s3) (access-db ?access) (connected-to-db ?sql) (sql-version-3 ?v3) (act_mode))
+        :effect (and (attacker-exploits-vulnerable-software ?sql ?s3 ?v3 ?access ?internet))
+    )
+     (:action attacker-moves-to-ftp-server-to-exploit-cve-2013-4465
+        :parameters (?serv1 - webserver ?serv3 - ftpserver ?s1 - software ?v1 - version ?s3 - software ?v3 - version ?access - accesstoken ?internet - connection)
+        :precondition (and (ftp-server ?serv3) (ftp-version ?v3) (access-ftp ?access) (remote-access ?internet) (compromised-web-server ?serv1) (web-software ?s1) (ftp-software ?s3) (web-version ?v1) (act_mode))
+        :effect (and (access-granted-to-ftp ?serv3 ?access) (ftp-software ?s3) (move-to-ftp ?serv3) (ftp-version ?v3) (not (web-version ?v1)) (not (web-software ?s1)))
+    )
+     (:action attacker-moves-to-sql-server-exploits-cve-2021-20329
+        :parameters (?serv5 - dnsserver ?serv2 - sqlserver ?access - accesstoken ?s6 - software ?v6 - version)
+        :precondition (and (sql-version-5 ?v6) (access-db ?access) (sql-server ?serv2) (sql-software-5 ?s6) (compromised-dns-server ?serv5) (act_mode))
+        :effect (and (attacker-exploits-server ?serv2 ?s6 ?v6))
+    )
+     (:action attacker-opens-login-page-in-application-through-software
+        :parameters (?s2 - software ?f2 - file ?attacker - adversary ?page - loginpage)
+        :precondition (and (sql-injection ?f2 ?s2) (login-page ?page) (use-software ?s2 ?attacker) (act_mode))
+        :effect (and (access-login-page-via-software ?page))
+    )
+     (:action attacker-performs-unauthorized-request-via-environment-using-ssrf-vulnerability
+        :parameters (?sql - sqlserver ?attacker - adversary ?malserv - malserver ?daemon - daemon ?env - environment ?attack - attack)
+        :precondition (and (sql-attack ?attack) (replace-daemond ?daemon ?malserv ?sql ?attacker) (sql-env ?env) (act_mode))
+        :effect (and (execute-unauthorized-requests ?env ?attack ?sql ?attacker))
+    )
+     (:action attacker-replaces-daemond-with-malicious-server
+        :parameters (?sql - sqlserver ?attacker - adversary ?soft - software ?ver - version ?malserv - malserver ?daemon - daemon)
+        :precondition (and (sql-daemon ?daemon) (access-to-sql-software-2 ?sql ?soft ?ver ?attacker) (sql-malicious-server ?malserv) (act_mode))
+        :effect (and (replace-daemond ?daemon ?malserv ?sql ?attacker))
+    )
+     (:action attacker-sends-request-to-file-to-initiate-dos-attack
+        :parameters (?serv4 - adminserver ?f5 - file ?pathname - pathname ?buffer - buffer ?attack - attack ?path - path ?function - function ?attacker - adversary)
+        :precondition (and (admin-attack ?attack) (longpath ?pathname) (buffer-overflow ?buffer) (request-to-service ?f5 ?path ?function) (act_mode))
+        :effect (and (dos-attack-execution ?serv4 ?attack ?attacker))
+    )
+     (:action attacker-uploads-executable-extention-in-unspecified-directory
+        :parameters (?f4 - file ?serv3 - ftpserver ?attacker - adversary ?directory - location ?internet - connection)
+        :precondition (and (has-authentication ?serv3 ?attacker ?internet) (exe-file ?f4) (directory ?directory) (act_mode))
+        :effect (and (has-upload-exe-extension ?f4 ?directory ?attacker))
+    )
+     (:action attacker-uploads-malicious-sql-code-to-software
+        :parameters (?serv2 - sqlserver ?s2 - software ?f2 - file ?attacker - adversary ?internet - connection)
+        :precondition (and (sql-server ?serv2) (sql-file ?f2) (access-to-sql-software ?s2 ?attacker) (access-to-sql-server ?serv2 ?attacker ?internet) (act_mode))
+        :effect (and (use-software ?s2 ?attacker) (sql-injection ?f2 ?s2))
+    )
+     (:action attacker-uses-object-with-string-to-inject-additional-fields
+        :parameters (?s6 - software ?v6 - version ?serv2 - sqlserver ?obj - object ?string - cstring)
+        :precondition (and (access-to-sql-software-5 ?s6 ?v6 ?serv2) (specific-cstring ?string) (go-object ?obj) (act_mode))
+        :effect (and (attacker-injects-additional-fields ?obj ?string ?s6 ?v6 ?serv2))
+    )
+     (:action attackers-uploads-malicious-file-in-avatar
+        :parameters (?serv3 - ftpserver ?s3 - software ?v3 - version ?f3 - file ?attacker - adversary ?functionality - functionality ?access - accesstoken)
+        :precondition (and (access-granted-to-ftp ?serv3 ?access) (ftp-file ?f3) (ftp-functionality ?functionality) (access-to-avatar ?s3 ?v3 ?attacker) (act_mode))
+        :effect (and (functionality-exploited ?f3 ?functionality) (has-upload-file ?f3 ?attacker ?functionality))
+    )
+     (:action connected-to-database-server
+        :parameters (?serv2 - sqlserver)
+        :precondition (and (connected-to-db ?serv2) (act_mode))
+        :effect (and (reach-to-db ?serv2))
+    )
+     (:action connected-to-ftp-server
+        :parameters (?serv3 - ftpserver)
+        :precondition (and (connected-to-ftp ?serv3) (act_mode))
+        :effect (and (reach-to-ftp ?serv3))
+    )
+     (:action connected-to-web-server
+        :parameters (?serv1 - webserver)
+        :precondition (and (connected-to-web ?serv1) (act_mode))
+        :effect (and (reach-to-web ?serv1))
+    )
+     (:action flip
+        :parameters ()
+        :precondition (init_change_mode)
+        :effect (and (act_mode) (not (init_change_mode)))
+    )
+     (:action init_change_access-to-admin-server
+        :parameters (?serv1 - webserver ?serv4 - adminserver ?access - accesstoken)
+        :precondition (init_change_mode)
+        :effect (and (connected-to-admin ?serv4))
+    )
+     (:action init_change_attacker-exploits-vulnerable-software-version-in-database-server
+        :parameters (?sql - sqlserver ?attacker - adversary ?soft - software ?ver - version)
+        :precondition (init_change_mode)
+        :effect (and (access-to-sql-software-2 ?sql ?soft ?ver ?attacker))
+    )
+     (:action init_change_attacker-initiates-dos-attack
+        :parameters (?serv5 - dnsserver ?s5 - software ?buffer - buffer ?attack - attack)
+        :precondition (init_change_mode)
+        :effect (and (dos-attack-in-dns ?serv5 ?attack))
+    )
+     (:action reached_goal_compromised-admin-server
+        :parameters (?serv4 - adminserver)
+        :precondition (and (compromised-admin-server ?serv4) (act_mode))
+        :effect (and (goal_reached))
+    )
+     (:action reached_goal_compromised-dns-server
+        :parameters (?serv5 - dnsserver)
+        :precondition (and (compromised-dns-server ?serv5) (act_mode))
+        :effect (and (goal_reached))
+    )
+     (:action reached_goal_compromised-ftp-server
+        :parameters (?serv3 - ftpserver)
+        :precondition (and (compromised-ftp-server ?serv3) (act_mode))
+        :effect (and (goal_reached))
+    )
+     (:action reached_goal_compromised-sql-server
+        :parameters (?serv2 - sqlserver)
+        :precondition (and (compromised-sql-server ?serv2) (act_mode))
+        :effect (and (goal_reached))
+    )
+     (:action reached_goal_compromised-web-server
+        :parameters (?serv1 - webserver)
+        :precondition (and (compromised-web-server ?serv1) (act_mode))
+        :effect (and (goal_reached))
+    )
+)

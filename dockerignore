@@ -1,0 +1,11 @@
+# Ignore unnecessary files and directories to reduce Docker build context size
+**/.venv
+**/node_modules
+**/build
+**/__pycache__
+**/*.pyc
+.git
+Logs
+.env
+00-namespace.yaml
+01-iexam.yaml

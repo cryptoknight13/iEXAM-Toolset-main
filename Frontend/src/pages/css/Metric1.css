@@ -1,0 +1,306 @@
+/* ---------- layout (supports both naming variants) ---------- */
+
+.main-layout {
+  display: flex;
+  flex-direction: row;      /* side-by-side layout */
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;                /* space between left and right sections */
+  padding: 20px;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 30%;
+  background: #e9f2f8;
+}
+
+/* Left side (heuristics, button, options) */
+.left {
+  flex: 1;                  /* takes remaining space */
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 40%;           /* restrict left to max 40% */
+  min-width: 40%;
+}
+
+/* Right side (results box) */
+.right {
+  flex: 1;                  /* or smaller, e.g. 0.8 */
+  max-width: 60%;           /* restrict right to max 60% */
+  min-width: 60%;
+}
+
+.heuristic-radio-group {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;               /* spacing between radio options and button */
+    padding: 0.5rem;
+    background-color: #f8f9fa;
+    border-radius: 12px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    justify-content: space-between;
+  }
+  
+  .heuristic-radio-group input[type="radio"] {
+    appearance: none;
+    width: 13px;
+    height: 13px;
+    border: 2px solid #007bff;
+    border-radius: 50%;
+    outline: none;
+    cursor: pointer;
+    transition: 0.2s all ease;
+    margin-right: 3px;
+    vertical-align: middle;
+  }
+  
+  .heuristic-radio-group input[type="radio"]:checked {
+    background-color: #007bff;
+    box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.3);
+  }
+  
+  .heuristic-radio-group label {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 15px;
+    color: #333;
+    cursor: pointer;
+  }
+  
+  .heuristic-radio-group button {
+    background-color: #007bff;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 3px 10px;
+    cursor: pointer;
+    font-weight: 500;
+    transition: background-color 0.2s ease;
+  }
+  
+  .heuristic-radio-group button:hover {
+    background-color: #0056b3;
+  }
+
+  .results-display-box {
+    width: 100%;
+    min-height: 10vh;
+    max-height: 30vh; /* Cap the height to prevent overflow */
+    overflow: auto; /* Add scrollbars if content overflows */
+    display: flex;
+    flex-direction: column;
+    border: 0.1vw solid #ddd;
+    font-size: 1em; /* scalable font size */
+    background: white;
+    padding: 1vw;
+    text-align: left;
+    align-items: flex-start;
+    justify-content: flex-start;
+    box-sizing: border-box;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(20,92,28,0.07);
+}
+
+/* Style for explanation/pre content inside results box */
+.results-display-box pre {
+  width: 100%;
+  background: #f7fafc;
+  color: #222;
+  font-size: 1.04em;
+  font-family: "Fira Mono", "Consolas", "Menlo", monospace;
+  border-radius: 8px;
+  padding: 1em;
+  margin: 0;
+  white-space: pre-wrap;
+  box-shadow: 0 1px 4px rgba(20,92,28,0.04);
+  border: 1px solid #e0e0e0;
+  line-height: 1.6;
+  letter-spacing: 0.01em;
+}
+
+.selected-heuristic-row {
+  margin: 0.5em 0 1em 0;
+  font-size: 1.05em;
+  color: #333;
+  font-weight: 500;
+}
+
+.btn.generate-btn {
+  display: inline-block;
+  max-width: 260px;
+  width: 100%;
+  margin: 0.5em auto;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1em;
+  margin-top: 1em;
+}
+
+.option-row {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  padding: 0.5em 0;
+  border-bottom: 1px solid #eee;
+}
+
+.option-text {
+  font-size: 1em;
+  color: #222;
+}
+
+.option-info-button {
+  background: #e9ecef;
+  border: none;
+  border-radius: 50%;
+  width: 1.7em;
+  height: 1.7em;
+  font-size: 1em;
+  color: #007bff;
+  cursor: pointer;
+  margin-left: 0.5em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s;
+}
+.option-info-button:hover {
+  background: #d0e3ff;
+}
+
+.load-option-button {
+  display: block;
+  margin: 1em auto 0 auto;
+  padding: 0.6em 1.5em;
+  background-color: #145c1c;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-size: 1.08em;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(20, 92, 28, 0.08);
+  transition: background 0.2s;
+  text-align: center;
+}
+.load-option-button:hover {
+  background-color: #0e3e13;
+}
+
+.action-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 220px;
+  height: 44px;
+  margin: 0.7em auto;
+  font-size: 1.08em;
+  font-weight: 500;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgba(20, 92, 28, 0.08);
+  transition: background 0.2s;
+  text-align: center;
+  border: none;
+  cursor: pointer;
+}
+
+.btn.generate-btn,
+.btn.continue-btn,
+.load-option-button {
+  /* Remove previous width/margin styles if any */
+  width: 220px;
+  height: 44px;
+  margin: 0.7em auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.08em;
+  font-weight: 500;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgba(20, 92, 28, 0.08);
+  transition: background 0.2s;
+  text-align: center;
+  border: none;
+  cursor: pointer;
+}
+/* 
+.stylish-prompt {
+  background: linear-gradient(90deg, #e3f6ff 0%, #f6fff2 100%);
+  border: 1.5px solid #b2e2ff;
+  border-radius: 14px;
+  box-shadow: 0 2px 12px rgba(20,92,28,0.09);
+  padding: 1.5em 1.2em;
+  margin-bottom: 1.2em;
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7em;
+  align-items: flex-start;
+}
+
+.goal-row, .cost-row, .continue-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  font-size: 1.08em;
+  font-weight: 500;
+}
+
+.goal-label {
+  color: #145c1c;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.goal-value {
+  color: #007bff;
+  font-weight: 600;
+  background: #e9f5ff;
+  padding: 0.2em 0.7em;
+  border-radius: 8px;
+}
+
+.cost-label {
+  color: #145c1c;
+  font-weight: 600;
+}
+
+.cost-value {
+  color: #d6336c;
+  font-weight: 700;
+  background: #fff0f6;
+  padding: 0.2em 0.7em;
+  border-radius: 8px;
+  font-size: 1.12em;
+}
+
+.continue-label {
+  color: #333;
+  font-weight: 500;
+  font-size: 1.05em;
+}
+
+.btn.continue-btn {
+  background: linear-gradient(90deg, #145c1c 0%, #007bff 100%);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 0.7em 2em;
+  font-size: 1.08em;
+  font-weight: 600;
+  cursor: pointer;
+  margin-top: 0.7em;
+  box-shadow: 0 2px 8px rgba(20,92,28,0.10);
+  transition: background 0.2s;
+}
+.btn.continue-btn:hover {
+  background: linear-gradient(90deg, #0e3e13 0%, #0056b3 100%);
+}
+ */

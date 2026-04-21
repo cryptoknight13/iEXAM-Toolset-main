@@ -1,0 +1,266 @@
+/* Reset & base (kept as in original) */
+html, body, div, span, applet, object, iframe,
+h1, h2, h3, h4, h5, h6, p, blockquote, pre,
+a, abbr, acronym, address, big, cite, code,
+del, dfn, em, img, ins, kbd, q, s, samp,
+small, strike, strong, sub, sup, tt, var,
+b, u, i, center,
+dl, dt, dd, ol, ul, li,
+fieldset, form, label, legend,
+table, caption, tbody, tfoot, thead, tr, th, td,
+article, aside, canvas, details, embed,
+figure, figcaption, footer, header, hgroup,
+menu, nav, output, ruby, section, summary,
+time, mark, audio, video {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	font-size: 100%;
+	font: inherit;
+	vertical-align: baseline;
+}
+/* HTML5 display-role reset for older browsers */
+article, aside, details, figcaption, figure,
+footer, header, hgroup, menu, nav, section {
+	display: block;
+}
+body {
+	line-height: 1;
+}
+ol, ul {
+	list-style: none;
+}
+blockquote, q {
+	quotes: none;
+}
+blockquote:before, blockquote:after,
+q:before, q:after {
+	content: '';
+	content: none;
+}
+table {
+	border-collapse: collapse;
+	border-spacing: 0;
+}
+
+/* **************************************** */
+:root{
+    --panel-width: 200px;
+    --gutter: 20px;
+    --border-color: #ddd;
+}
+
+body, html, #root {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    font-family: sans-serif;
+    box-sizing: border-box;
+}
+
+/* Make .app the positioning context for absolute right panel */
+.app {
+    position: relative; /* NEW: so .panel.right (absolute) positions against .app */
+    height: 100vh;
+    padding: var(--gutter); /* Restore original padding */
+    display: grid;
+    grid-template-columns: var(--panel-width) 1fr var(--panel-width); /* left, main, right */
+    grid-template-rows: auto 1fr; /* row 1 for nav (spans center column), row2 main content */
+    gap: var(--gutter);
+    align-items: start;
+    background: #f9f7f7;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+}
+
+/* Ensure main area leaves room for the absolute right panel */
+.main-area {
+    background: #fff;
+    min-height: 0;
+    height: 100%; /* Keep full height */
+    grid-column: 2 / 3;
+    grid-row: 2 / 3;
+    display: flex;
+    align-items: stretch;
+    justify-content: stretch;
+    padding: 0 0 2vh 0;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    /* NEW: leave visual space for right column so content doesn't underlay the absolute panel */
+    margin-right: calc(var(--panel-width) + var(--gutter));
+}
+
+/* Generic panel style */
+.panel {
+    background-color: #fff;
+    min-height: 0;
+    padding: 2vw;
+    box-sizing: border-box;
+}
+
+/* Left panel remains a grid column child */
+.panel.left {
+    grid-row: 1 / 3;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: stretch;
+    height: 100vh;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: 0 0 2vh 0;
+    box-sizing: border-box;
+    border: none;
+}
+
+/* Right panel - visually placed in the right column even when rendered inside Plan.js
+   Using absolute positioning so it appears exactly where it was when it lived in App.js */
+.panel.right {
+    /* keep visual width matching grid column */
+    width: var(--panel-width);
+    min-width: 0;
+    min-height: 0;
+    padding: 0 0 2vh 0;
+    box-sizing: border-box;
+    border: none;
+
+    /* NEW: absolutely position to the right side of .app */
+    position: absolute;
+    right: var(--gutter);
+    top: var(--gutter); /* aligns with the top padding/nav area */
+    height: calc(100% - (var(--gutter))); /* fill vertical space (leave bottom gutter) */
+    overflow: auto; /* allow internal scrolling independent of main area */
+
+    /* ensure it visually stacks above page content */
+    z-index: 20;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+}
+
+/* Keep legacy .right / .left overrides to avoid layout surprises from other components */
+.right {
+    flex: unset !important;
+    max-width: unset !important;
+}
+
+.left {
+    flex: unset !important;
+    max-width: unset !important;
+}
+
+/* Buttons */
+.btn {
+    display: inline-block;
+    padding: 0.5em 1em;
+    border: 1px solid #ddd;
+    border-radius: 0.5em;
+    font-size: 1em;
+    cursor: pointer;
+    transition: background 0.25s ease, transform 0.15s ease;
+    background-color: #fff;
+    margin-bottom: 0.5em;
+    align-items: center;
+    justify-content: center;
+}
+
+.btn:hover {
+    transform: translateY(-0.2em);
+}
+
+.btn + .btn {
+    margin-left: -1px; /* Remove double borders between buttons */
+}
+
+/* Horizontal nav bar */
+.nav {
+    grid-column: 2 / 3;
+    grid-row: 1 / 2;
+    display: flex;
+    justify-content: space-evenly; /* Spread buttons evenly */
+    align-items: center; /* Center buttons vertically */
+    width: 100%; /* Ensure the navbar spans the full width of the middle grid */
+    height: 100%; /* Make the navbar fill its grid row */
+    gap: 0; /* Remove gaps between buttons */
+}
+
+.nav-button {
+    flex-grow: 1; /* Allow buttons to expand and take equal space */
+    text-align: center; /* Center text inside the button */
+    padding: 0.7em 0; /* Adjust padding for better appearance */
+    border-radius: 0.4em;
+    text-decoration: none;
+    font-size: 1em;
+    font-weight: 500;
+    color: #333;
+    border: 1px solid #ddd;
+    transition: all 0.2s ease;
+}
+
+.nav-button + .nav-button {
+    margin-left: -1px; /* Remove double borders between buttons */
+}
+
+.nav-button:hover {
+    background: #f5f5f5;
+    transform: translateY(-0.2em);
+}
+
+.nav-button.active {
+    background: #145c1c;
+    color: #fff;
+    border-color: #145c1c;
+}
+
+/* Some small helpers you likely want kept */
+.plan-page {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.graph-wrap {
+    width: 100%;
+    height: 60vh; /* flexible control; you can adjust */
+}
+
+.plan {
+    display: flex;
+    gap: 1rem;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* Right panel content specific helpers (keeps previous RightPanel styling hooks) */
+.right-panel-content {
+    padding: 12px;
+    font-family: Arial, sans-serif;
+}
+.panel-section { margin-bottom: 12px; }
+.panel-section.top h2, .panel-section.bottom h2 { font-size: 16px; margin-bottom: 8px; }
+.plan-display-box { background: #fff; border-radius: 4px; }
+.logs-box { border-radius: 4px; font-size: 12px; }
+.error-box { background: #ffe8e8; color: #900; padding: 8px; border-radius: 4px; }
+.spinner { color: #333; }
+
+/* Small responsive tweak: collapse right panel under small widths */
+@media (max-width: 900px) {
+    /* On narrow screens keep a simpler stacked layout:
+       - right panel becomes full-width and sits after main content (no absolute positioning)
+       - main-area margin-right removed so content uses full width */
+    .app {
+        grid-template-columns: 1fr; /* single column */
+        grid-template-rows: auto auto 1fr; /* nav, content, etc */
+    }
+    .panel.left { grid-row: 3 / 4; width: 100%; height: auto; padding: 12px; }
+    .nav { grid-column: 1 / 2; grid-row: 1 / 2; }
+    .main-area { grid-column: 1 / 2; grid-row: 2 / 3; margin-right: 0; padding-bottom: 12px; }
+    .panel.right {
+        position: static;
+        width: 100%;
+        height: auto;
+        box-shadow: none;
+        margin-top: 12px;
+        right: auto;
+        top: auto;
+    }
+}

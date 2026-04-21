@@ -1,0 +1,192 @@
+html, body, div, span, applet, object, iframe,
+h1, h2, h3, h4, h5, h6, p, blockquote, pre,
+a, abbr, acronym, address, big, cite, code,
+del, dfn, em, img, ins, kbd, q, s, samp,
+small, strike, strong, sub, sup, tt, var,
+b, u, i, center,
+dl, dt, dd, ol, ul, li,
+fieldset, form, label, legend,
+table, caption, tbody, tfoot, thead, tr, th, td,
+article, aside, canvas, details, embed, 
+figure, figcaption, footer, header, hgroup, 
+menu, nav, output, ruby, section, summary,
+time, mark, audio, video {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	font-size: 100%;
+	font: inherit;
+	vertical-align: baseline;
+}
+/* HTML5 display-role reset for older browsers */
+article, aside, details, figcaption, figure, 
+footer, header, hgroup, menu, nav, section {
+	display: block;
+}
+body {
+	line-height: 1;
+}
+ol, ul {
+	list-style: none;
+}
+blockquote, q {
+	quotes: none;
+}
+blockquote:before, blockquote:after,
+q:before, q:after {
+	content: '';
+	content: none;
+}
+table {
+	border-collapse: collapse;
+	border-spacing: 0;
+}
+/* ********************************** */
+:root{
+    --panel-width: 200px;       
+    --gutter: 20px;             
+    --border-color: #ddd;       
+  }
+
+body, html, #root {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    font-family: sans-serif;
+    box-sizing: border-box;
+  }
+
+.plan {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 2vw; /* use relative gap */
+    width: 100%;
+    min-width: 0;
+    margin-bottom: 2vh;
+    box-sizing: border-box;
+    padding: 0;
+    overflow: auto;
+}
+
+.goal-dropdown {
+    padding: 1vw 1vw;
+    border-radius: 0.5vw;
+    min-width: 10vw;
+    appearance: none;
+    font-size: 1em;
+}
+
+.plan-display-box {
+    width: 100%;
+    min-height: 10vh;
+    max-height: 30vh; /* Cap the height to prevent overflow */
+    overflow: auto; /* Add scrollbars if content overflows */
+    display: flex;
+    flex-direction: column;
+    border: 0.1vw solid #ddd;
+    font-size: 1em; /* scalable font size */
+    background: linear-gradient(135deg, #f9f9f9, #ffffff); /* Add gradient background */
+    padding: 1.5vw; /* Increase padding for better spacing */
+    text-align: left;
+    align-items: flex-start;
+    justify-content: flex-start;
+    box-sizing: border-box;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); /* Enhance shadow for depth */
+    transition: transform 0.2s, box-shadow 0.2s; /* Add hover effect */
+}
+
+.plan-display-box:hover {
+    transform: translateY(-2px); /* Slight lift on hover */
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15); /* Stronger shadow on hover */
+}
+
+.toggle-group {
+    display: flex;
+    margin-bottom: -5px;
+    margin-top: 16px; /* Add gap above the toggle buttons */
+}
+
+.toggle-btn {
+    border-radius: 0;
+    border-bottom: none;
+}
+
+/* keep .empty-label simple; it's inside .plan-display-box already */
+.empty-label {
+    color: #a7a0a0;
+    font-size: 1.1vw;      /* Responsive font size */
+    white-space: pre-wrap;
+    word-break: break-word;
+    width: 100%;           /* Fill available width */
+    box-sizing: border-box;
+    padding: 1vw 0;        /* Responsive vertical padding */
+    text-align: left;
+    display: flex;
+    flex-direction: column; /* stack children vertically */
+    align-items: stretch;
+    justify-content: stretch;
+    flex: 1 1 0;
+    min-height: 0;
+    height: 100%;
+    margin: 0 auto;
+    box-sizing: border-box;
+    padding: 0 0 2vh 0;
+}
+
+.generate-btn { min-width: 150px; }
+.save-btn { min-width: 150px; padding: 6px 10px; }
+
+.plan-page {
+    background: #fff; 
+    display: flex;
+    flex-direction: column; /* stack children vertically */
+    align-items: stretch;
+    justify-content: stretch;
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    margin: 0 auto;
+    box-sizing: border-box;
+    padding: 0 0 2vh 0;
+    /* Remove height: 100%; */
+}
+
+.graph-wrap {
+    background: #fff; 
+    min-height: 0;
+    flex: 2 1 0;
+    display: flex;
+    flex-direction: column; /* stack children vertically */
+    align-items: stretch;
+    justify-content: stretch;
+    padding: 0 0 2vh 0;
+    border: 0.1vw solid #ddd;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    /* Remove height: 100%; */
+}
+
+.main-area {
+    background: #fff; 
+    min-height: 0;
+    height: 100vh; /* Fill viewport */
+    display: flex;
+    flex-direction: column; /* <-- stack children vertically */
+    align-items: stretch;
+    justify-content: stretch;
+    padding: 0 0 2vh 0;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    overflow: auto; /* Add scroll if needed */
+}
+
+/* Responsive: stack plan controls and viewer vertically on small screens */
+@media (max-width: 800px) {
+    .plan {
+        flex-direction: column;
+    }
+}

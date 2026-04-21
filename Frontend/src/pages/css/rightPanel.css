@@ -1,0 +1,64 @@
+.right-panel-content {
+  text-align: left;
+  padding: .5vw;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: stretch;
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  box-sizing: border-box;
+  border: none;
+}
+
+.panel-section {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: 1vw 0;
+  border-bottom: 1px solid #eee;
+}
+
+.panel-section.bottom {
+  border-bottom: none;
+}
+
+.plan-details {
+  white-space: pre-wrap;
+  margin-top: 10px;
+  font-size: 12px; /* Smaller font size */
+  line-height: 1.4; /* Adjust line height for readability */
+  font-family: 'Courier New', Courier, monospace; /* Stylish font */
+  color: #333; /* Darker text color */
+}
+
+.logs-details {
+  white-space: pre-wrap;
+  margin-top: 10px;
+  font-size: 12px; /* Smaller font size */
+  line-height: 1.4; /* Adjust line height for readability */
+  font-family: 'Courier New', Courier, monospace; /* Stylish font */
+  color: #333; /* Darker text color */
+  border: 1px solid #ddd; /* Optional: Add a border for consistency */
+  border-radius: 8px; /* Optional: Rounded corners */
+  padding: 10px; /* Optional: Add padding */
+  background-color: #f9f9f9; /* Optional: Light background */
+}
+
+.right-panel-content h2 {
+  font-family: 'Courier New', Courier, monospace; /* Stylish font */
+  font-size: 16px; /* Optional: Adjust font size */
+  font-weight: bold; /* Optional: Keep it bold */
+  color: #333; /* Optional: Darker text color */
+}
+
+.debugger-toggle {
+  margin-bottom: 10px;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 14px;
+  color: #333;
+}

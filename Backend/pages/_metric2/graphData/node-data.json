@@ -1,0 +1,45 @@
+{
+  "n0": {
+    "name": "Attacker",
+    "IP": "192.168.1.23",
+    "location": "external",
+    "internet": "yes",
+    "label": "0"
+  },
+  "n4": {
+    "name": "DNS Server B",
+    "IP": "192.168.1.55",
+    "port": "p-53",
+    "protocol": "dns",
+    "location": "external",
+    "internet": "yes",
+    "label": "1"
+  },
+  "n7": {
+    "name": "Database Server A",
+    "IP": "192.168.3.52",
+    "port": "p-1433",
+    "protocol": "sql",
+    "location": "internal",
+    "internet": "no",
+    "label": "3"
+  },
+  "n11": {
+    "name": "FTP Server B",
+    "IP": "192.168.3.56",
+    "port": "p-20",
+    "protocol": "tcp",
+    "location": "internal",
+    "internet": "no",
+    "label": "4"
+  },
+  "n14": {
+    "name": "Admin Server B",
+    "IP": "192.168.3.59",
+    "port": "p-1311",
+    "protocol": "https",
+    "location": "internal",
+    "internet": "no",
+    "label": "5"
+  }
+}
