@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.iEXAM/
+.venv/
+venv/
+env/
+
+# Node
+node_modules/
+Frontend/build/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs & runtime state
+Logs/*.txt
+Backend/pages/data/*.json
+Backend/pages/data/*.txt
+Backend/pages/_build_plan/graphData/*
+Backend/pages/_build_plan/results/*
+Backend/pages/_build_plan/found_plans/*
+Backend/pages/_metric1/data/*
+Backend/pages/_metric1/metric1_output/**
+Backend/pages/_metric2/data/*
+Backend/pages/_metric2/metric2_output/**
+
+# Keep directories themselves
+!Backend/pages/data/.gitkeep
+!Logs/.gitkeep
+
+# Editor
+.vscode/
+.idea/
+
+# Secrets
+.env
+.venv.env
+
+# graphify
+graphify-out/
