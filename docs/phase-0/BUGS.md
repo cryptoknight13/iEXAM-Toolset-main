@@ -15,7 +15,7 @@
 |---|---|
 | P0 | 1 |
 | P1 | 1 |
-| P2 | 2 |
+| P2 | 3 |
 | P3 | 1 |
 
 ---
@@ -94,6 +94,22 @@
 - **Expected:** The second handler should be `continue_m2_analysis`.
 - **Evidence:** `Server/main.py:544` and `Server/main.py:752` (rename target). Five other handler-name reuses follow the same copy-paste pattern (see `docs/phase-0/CLEANUP.md` "Duplicate handler-name groups").
 - **Suspected root cause:** `/api/save-goal-m2` block at `Server/main.py:611` was duplicated from the m1 block and the inner handler names were not updated — same template applies to `get_options`, `save_option`, `save_heuristic_choice`, and most visibly here.
+
+---
+
+### BUG-CONFIG-001 — `dockerignore` is missing the leading dot, so Docker is not reading it
+
+- **Severity:** P2 (latent secret-exposure: with the file currently inactive, every `docker build` includes the local `.env` (with the live NVIDIA key) and `.iEXAM/` virtualenv in the build context. Today the Dockerfile only copies `Frontend/`, `Backend/`, and `Server/` explicitly, so the secret does not land in an image layer — but a future `COPY . .` or `ADD .` would leak it instantly. Build is also much slower than it needs to be.)
+- **Flow:** N/A — repository-wide, only triggers when someone runs `docker build` or `docker-compose up --build`.
+- **Repro steps:**
+  1. `ls -la dockerignore .dockerignore` — observe `dockerignore` (193 bytes) exists but `.dockerignore` does not.
+  2. `docker build -t iexam .` — observe Docker reports "Sending build context to Docker daemon" with a size that includes `.iEXAM/` (≈ 200+ MB) and `node_modules/` if present.
+- **Observed:** Docker silently uses an empty ignore set; `dockerignore` (without the dot) is itself just an ordinary file copied into the build context.
+- **Expected:** `.dockerignore` (with the dot) excludes `.env`, `.iEXAM/`, `node_modules/`, `Logs/`, `.git/`, etc.
+- **Evidence:**
+  - `ls -la dockerignore .dockerignore` confirms the typo.
+  - File contents are correct (`**/.venv`, `**/node_modules`, `**/build`, `.git`, `Logs`, `.env`, …) — only the filename is wrong.
+- **Suspected root cause:** Likely created with `touch dockerignore` (omitting the leading dot) and never tested with a real Docker build. Phase 1 fix is a one-line rename.
 
 ---
 

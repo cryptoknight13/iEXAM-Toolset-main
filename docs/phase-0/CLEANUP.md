@@ -2,16 +2,20 @@
 
 All findings are advisory for Phase 1. Do not delete anything during Phase 0.
 
-## Summary (fill in at end of Task 7)
+## Summary
 
 | Category | Count |
 |---|---|
-| Duplicate routes | _ |
-| Dead Python files | _ |
-| Dead JS/JSX files | _ |
-| Unused pip deps | _ |
-| Unused npm deps | _ |
-| Stale scripts / misnamed files | _ |
+| Duplicate handler-name groups (covering 13 of 37 routes) | 6 |
+| Dead routes | 1 |
+| Dead Python files | 3 (+ 4 suspected) |
+| Dead JS/JSX files | 3 (+ 1 dead CSS, 1 dead PNG) |
+| Unused pip deps | 0 |
+| Unused npm deps | 1 (`react-draggable`) |
+| Stale / broken scripts | 4 |
+| Mis-named config files | 1 (`dockerignore` → `.dockerignore`) |
+
+See the bottom of this file for the full roll-up.
 
 ---
 
@@ -193,16 +197,112 @@ These four are fixture leftovers from the upstream planner library but are not r
 
 ## Dependencies (from Task 7)
 
-### Unused `requirements.txt` entries
+### `requirements.txt` (8 entries — none unpinned to a version)
 
-- <!-- filled in during Task 7 -->
+| Package | Used? | Evidence |
+|---|---|---|
+| `fastapi` | ✅ | `Server/main.py:1` |
+| `uvicorn[standard]` | ✅ | runtime: `start.sh:38`, `Dockerfile:60`. No `import uvicorn` (correct — invoked as `python -m uvicorn`). |
+| `openai` | ✅ | `Backend/pages/handler/build_api.py` (via `from openai import OpenAI`) |
+| `forbiditerative` | ✅ | `_build_plan/build_topk_plan.py` adds `Backend/forbiditerative/` to `sys.path` and imports submodules. The pip package and the in-repo `Backend/forbiditerative/` directory provide overlapping content; verify in Phase 1 which one actually loads at runtime. |
+| `watchfiles` | ✅ | `Server/main.py:29` (`from watchfiles import awatch`, optional — falls back if missing) |
+| `aiofiles` | ✅ | `Server/main.py:8` |
+| `python-multipart` | ✅ | required transitively by FastAPI for `UploadFile` (`Server/main.py:1`). Correct to declare explicitly. |
+| `pandas` | ✅ | `Metric1/{no,with}_heuristic/src/Metric1_Network_*.py` and `Metric2/...` |
 
-### Unused `package.json` dependencies
+**No declared deps are dead** — every entry has a real consumer.
 
-- <!-- filled in during Task 7 -->
+**Issues with `requirements.txt` itself:**
+- **No version pins.** Every line is a bare package name; rebuilds are non-deterministic. Phase 1 should pin to specific versions and add a hash-locked `requirements.lock` (or migrate to `uv` / `poetry`).
+- **No separation of runtime vs. dev/test deps.** Once tests are added, they will need to land in a separate file (`requirements-dev.txt`).
+
+### `Frontend/package.json` (9 dependencies)
+
+| Package | Used? | Evidence |
+|---|---|---|
+| `react` | ✅ | `index.js`, every component |
+| `react-dom` | ✅ | `index.js` (`react-dom/client`) |
+| `react-router-dom` | ✅ | `App.js` |
+| `react-scripts` | ✅ | build tooling (`npm run build` → CRA) |
+| `cytoscape` | ✅ | `components/AttackGraph*.jsx` |
+| `cytoscape-elk` | ✅ | `components/AttackGraph*.jsx` |
+| `react-cytoscapejs` | ✅ | `components/AttackGraph*.jsx` |
+| `elkjs` | ✅ (transitive only) | Required as a peer of `cytoscape-elk`; never imported directly. Keep — it's the correct way to declare a peer-needed lib. |
+| `react-draggable` | ❌ **DEAD** | `grep -rn "react-draggable\|Draggable" Frontend/src/` → zero matches. Installed twice in `install-dependencies.sh:11`. Drop in Phase 1. |
+
+**Issues with `package.json` itself:**
+- **No `devDependencies` section.** ESLint and any future test runners will need one.
+- **`react-router-dom` is at `^7.9.2`** — v7 has breaking changes from v6 (the `<Routes>` API and data routers shipped differently). Confirmed working with the current `App.js` but worth noting for future upgrades.
 
 ---
 
 ## Config / misc files (from Task 7)
 
-- <!-- filled in during Task 7 — e.g. `dockerignore` (missing dot), `reset_metrics.sh` (all content commented out), `pathcheck.py`, Dockerfile issues, docker-compose.yml issues -->
+### `dockerignore` — missing leading dot (Docker is **not** reading this file)
+
+- File is named `dockerignore`, not `.dockerignore`. Docker only reads `.dockerignore`, so the build context currently includes `.git/`, `.iEXAM/`, `node_modules/`, `Logs/`, the `.env` file (with the live key), and everything else this file claims to exclude. Build is slower and `.env` may be baked into image layers.
+- **Phase 1 fix:** rename `dockerignore` → `.dockerignore`. Verify `.env` is not in any layer with `docker history`.
+- **Severity:** P1 — actively leaks secrets into image layers if anyone has built the container locally.
+
+### `reset_metrics.sh` — entire script is commented out
+
+- All 28 lines are `#`-prefixed (lines 1-28); only blank lines remain executable. Calling this script is a no-op.
+- Referenced from the older Dockerfile (`Dockerfile:24-25`, currently commented out) but never invoked from `Server/main.py`, `start.sh`, or any live path.
+- **Phase 1 fix:** delete the file outright, or restore the body if the cleanup is needed.
+
+### `pathcheck.py` — broken developer tool with hardcoded foreign path
+
+- `pathcheck.py:25` calls `find_absolute_paths('/Users/rakeshpodder/Documents/GitHub/i-Exam-SACMAT/i-Exam-webApp')` — a path that does not exist in this checkout (it points at a different, older project location).
+- Not imported, not invoked from any orchestrator or script.
+- **Phase 1 fix:** delete, or repoint to `os.path.dirname(__file__)` and add to a `tools/` directory if the diagnostic is still useful.
+
+### `start.sh` — bare command on line 18 + missing `-f` on `rm`
+
+- Line 18 reads `Clear the graphData directory in _build_plan` with no `#` prefix. Bash tries to execute `Clear` as a command on every run; produces `start.sh: line 18: Clear: command not found` then continues (no `set -e`, so it's non-fatal but ugly).
+- Line 12 (`rm log.txt`) and line 16 (`rm Backend/pages/data/goal.txt`) lack `-f`, so the first run after a fresh clone (or after any successful run that deletes them) prints `rm: ... No such file or directory`.
+- No shebang line — relies on the user's login shell. If invoked as `sh start.sh` on a system where `/bin/sh` is dash or ash, the `lsof` command may behave differently.
+- **Phase 1 fix:** add `#!/usr/bin/env bash` and `set -uo pipefail`, prefix line 18 with `#`, change `rm` to `rm -f`.
+
+### `install-dependencies.sh` — installs deps in the wrong directory
+
+- Lines 9-11 run `npm install` and `npm i …` from the repo root, but `package.json` lives in `Frontend/`. On a fresh checkout this fails with `npm error ENOENT … package.json`.
+- Lines 10-11 are duplicates: same `cytoscape react-cytoscapejs cytoscape-elk elkjs` install repeated twice.
+- Line 11 also installs `react-draggable`, which is dead (see `package.json` table above).
+- **Phase 1 fix:** wrap the npm calls in `( cd Frontend && npm ci )`, drop the duplicate, drop `react-draggable`.
+
+### `Dockerfile` — non-deterministic Node, `npm install` instead of `npm ci`, missing pinned versions
+
+- Lines 33-35 `apt-get install -y nodejs npm` from Debian Bookworm's default repos. The pinned Node version drifts with the base image, which contradicts the Python 3.11 pin.
+- Line 39: `RUN cd Frontend && npm install`. With a `package-lock.json` present, this should be `npm ci` for reproducible builds (and would fail loudly on lockfile drift instead of silently resolving).
+- The container does not declare `NVIDIA_API_KEY` as expected by the application; relies on `docker-compose.yml` `env_file` (which itself points at the wrong filename — see below).
+- The first 27 lines are a commented-out earlier multi-stage variant. Either restore (and use multi-stage to shrink the final image), or delete the dead block.
+- **Phase 1 fix:** use `node:20-bookworm` as a build stage, copy the `Frontend/build/` artifact into a slim Python runtime, switch to `npm ci`, drop the dead comment block.
+
+### `docker-compose.yml` — `env_file: .venv` is wrong
+
+- Line 12 declares `env_file: - .venv`. `.venv` is by convention the Python virtualenv directory (and `.iEXAM/` is what this project actually uses). The convention for env files is `.env`. As-is, compose either fails with `cannot find /app/.venv` or silently loads nothing.
+- **Phase 1 fix:** change to `.env`. Add a comment that the file must contain `NVIDIA_API_KEY=…`.
+
+### `Logs/uvicorn.stdout.log` — accidentally checked-in artifact (currently untracked)
+
+- Untracked but present (visible in `git status`). Not in `.gitignore` either. Let it through `git add` once and it's in the history.
+- **Phase 1 fix:** add `Logs/*.log` and `Logs/log.txt` to `.gitignore` (the directory itself should stay, with a `.gitkeep`).
+
+---
+
+## Summary roll-up (Task 7 close-out)
+
+| Category | Count | Where |
+|---|---|---|
+| Duplicate-name route handlers | 6 groups (covering 13 of 37 routes) | Backend routes table |
+| Dead routes | 1 (`/api/metric2-graph-data/{filename}`) | Backend routes table |
+| Dead Python files | 3 | Backend Python table |
+| Suspected-dead Python files | 4 (`test.py` × 4) | Backend Python table |
+| Dead JS/JSX files | 3 | Frontend JS/JSX table |
+| Dead CSS files | 1 (`src/css/rightPanel.css` — duplicate at wrong path) | Frontend JS/JSX table |
+| Dead image assets | 1 (`Screenshot 2025-10-11 …`) | Frontend JS/JSX table |
+| Unused npm deps | 1 (`react-draggable`) | Dependencies table |
+| Unused pip deps | 0 | Dependencies table |
+| Stale / broken scripts | 4 (`reset_metrics.sh`, `pathcheck.py`, `start.sh`, `install-dependencies.sh`) | Config / misc table |
+| Mis-named config files | 1 (`dockerignore` → `.dockerignore`) | Config / misc table |
+| Hardcoded base URLs in frontend | 2 (`GoalDropdown.js:3`, `InitialGoalSelection.js:3`) | Backend routes table |
