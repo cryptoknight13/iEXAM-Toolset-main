@@ -157,13 +157,37 @@ These four are fixture leftovers from the upstream planner library but are not r
 
 ## Frontend JS/JSX files (from Task 6)
 
-### Reachable files (imported transitively from `Frontend/src/App.js` or `index.js`)
+`Frontend/src/` contains 29 `.js`/`.jsx` files plus 7 `.css` files and 2 image assets. The import graph rooted at `index.js` reaches 26 of the 29 JS files; 3 are orphaned. There is also one orphaned CSS file (a duplicate at the wrong directory level) and one orphaned PNG.
 
-- <!-- filled in during Task 6 -->
+### Reachable files (transitive closure of `index.js → App.js → …`)
+
+**Pages:** `App.js`, `index.js`, `pages/Start.js`, `pages/Plan.js`, `pages/Metric1.js`, `pages/Metric2.js`, `pages/LeftPanel.js`, `pages/Logs.js`.
+
+**Plan flow:** `pages/PlanComponents/{GoalDropdown,GeneratePlan,TopKControls,PlanViewer,RightPanel}.js`.
+
+**Metric1 flow:** `pages/Metric1_Components/{Heuristics,Options,Results,DisplayGoal,RightPanel}.js`.
+
+**Metric2 flow:** `pages/Metric2_Components/{Heuristics,Options,Results,InitialGoalSelection,RightPanel}.js`.
+
+**Visualization:** `components/AttackGraph.jsx`, `components/AttackGraphM1.jsx`, `components/AttackGraphM2.jsx` (entered via `Plan.js:9`, `Metric1.js:7`, `Metric2.js:7`).
+
+**Live CSS:** `styles.css`, `pages/css/{LeftPanel,Metric1,Plan,start,rightPanel}.css`.
+
+**Live images:** `images/i-exam.png` (referenced by `LeftPanel.js:3`).
 
 ### Unreachable files
 
-- <!-- filled in during Task 6 -->
+| File | Evidence |
+|---|---|
+| `Frontend/src/pages/rightPanel-bkp.js` | `-bkp` suffix declares intent. `grep -rn "rightPanel-bkp" Frontend/` returns zero callers. The endpoint it calls (`/api/log`) is also called from the live `Logs.js:14`. |
+| `Frontend/src/components/YourParentComponent.jsx` | Imports `./AttackGraph` and calls `/api/save-goal` + `/api/build-optimal-plan`, but the live equivalents live in `PlanComponents/GoalDropdown.js`, `PlanComponents/GeneratePlan.js`, and `Plan.js` itself. `grep -rn "YourParentComponent" Frontend/` returns only the file's own definition. |
+| `Frontend/src/components/YourParentComponentM2.jsx` | Mirror of the above for Metric2 (imports `./AttackGraphM2`, calls `/api/save-goal-m2` + `/api/m2-analysis`). Same `grep` result — no importers. |
+| `Frontend/src/css/rightPanel.css` | Located at `Frontend/src/css/`. Every `import` of `rightPanel.css` resolves to `Frontend/src/pages/css/rightPanel.css` instead (e.g. `pages/Metric1_Components/RightPanel.js:1: import "./../css/rightPanel.css";` → `pages/css/rightPanel.css`). The `Frontend/src/css/` copy has no caller. |
+| `Frontend/src/images/Screenshot 2025-10-11 at 5.37.25 PM.png` | Not imported anywhere. Spaces in the filename and the timestamp pattern suggest a debugging dump that was never deleted. |
+
+### Inline duplication noted (no file-level dead, but Phase 1 candidates)
+
+- `TopKPlanViewer` is defined inline in two files: `Frontend/src/pages/Plan.js:225` and `Frontend/src/pages/PlanComponents/RightPanel.js:30`. Both are reachable; the duplication is at the function level. Recommend extracting to `PlanComponents/TopKPlanViewer.js`.
 
 ---
 
