@@ -14,8 +14,8 @@
 | Severity | Count |
 |---|---|
 | P0 | 1 |
-| P1 | _ |
-| P2 | 1 |
+| P1 | 1 |
+| P2 | 2 |
 | P3 | 1 |
 
 ---
@@ -43,6 +43,42 @@
   - [ ] **User action required:** rotate both compromised keys at the NVIDIA Integrate console (the originals are in the chat transcript and the pre-redaction commit may still exist on the filesystem/clipboard).
   - [ ] Phase 1: add a startup check that fails fast with a clear message when `NVIDIA_API_KEY` is unset.
   - [ ] Phase 1: consider pre-commit hook (e.g. `gitleaks`, `detect-secrets`) to prevent regressions.
+
+---
+
+### BUG-CODE-002 — `_start_i_EXAM` directory-name case mismatch breaks Linux
+
+- **Severity:** P1 (silent fail on case-sensitive filesystems — the typical Linux production target)
+- **Flow:** Flow 1 — Start (PDDL generation step). Cascades into Flows 2/3/4 because they all consume the PDDL produced here.
+- **Repro steps:**
+  1. Deploy on a case-sensitive filesystem (Linux ext4/xfs, Docker container with `--platform=linux/amd64` on Linux host, or macOS APFS configured case-sensitive).
+  2. Trigger `POST /api/generate-pddl`.
+  3. Observe the subprocess fails because `Backend/pages/_start_i_EXAM/` does not exist.
+- **Observed:** `subprocess.run(...)` returns non-zero. The route surfaces the error via `HTTPException(500)`.
+- **Expected:** Server should resolve the path correctly on every supported platform.
+- **Evidence:**
+  - `Server/main.py:133`: `_START_I_EXAM_DIR = PAGES_DIR / "_start_i_EXAM"` (uppercase EXAM).
+  - On disk: `Backend/pages/_start_i_Exam/` (mixed case) — confirmed via `ls -la Backend/pages/`.
+  - macOS APFS is case-insensitive by default, hiding the bug locally.
+- **Suspected root cause:** The directory was created or renamed without updating the constant in `Server/main.py`. Best fix in Phase 1: rename the directory to a stable lowercase name (e.g. `_start_iexam`) and update the constant; commit on a case-sensitive checkout to ensure git records the rename.
+
+---
+
+### BUG-CODE-003 — `_metric2/build_metric2_main.py` invokes a non-existent `clean-result.py`
+
+- **Severity:** P2 (silent failure, hidden by `capture_output=True` and an unchecked return code; user sees no error but the result-cleanup step is a no-op for Metric2)
+- **Flow:** Flow 4 — Metric2.
+- **Repro steps:**
+  1. Run a Metric2 analysis to completion via the UI.
+  2. Inspect `Backend/pages/_metric2/`: there is no `clean-result.py`.
+  3. Inspect `_metric2/build_metric2_main.py:158-160`.
+- **Observed:** The script runs `subprocess.run(['python3', '<base_dir>/clean-result.py'], capture_output=True, text=True)` where `base_dir` is `_metric2/` and there is no such file. `subprocess.run` returns `returncode=2`; the return value is discarded. No log message indicates the cleanup step was skipped.
+- **Expected:** Either ship a `_metric2/clean-result.py` mirror, or remove the call, or share `_metric1/clean-result.py` from a common location. Whichever path is chosen, the return code must be checked.
+- **Evidence:**
+  - `Backend/pages/_metric2/build_metric2_main.py:158-160`.
+  - `ls Backend/pages/_metric2/clean-result.py` → file not found.
+  - `_metric1/build_metric1_main.py:317-319` has the same pattern but in `_metric1/` where `clean-result.py` does exist.
+- **Suspected root cause:** Copy-paste from `build_metric1_main.py` without copying the cleanup script.
 
 ---
 

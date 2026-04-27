@@ -85,13 +85,73 @@ All 37 routes live in `Server/main.py`. Six handler names are reused across mult
 
 ## Backend Python files (from Task 5)
 
-### Live files (imported or invoked via `subprocess.run()`)
+`Backend/pages/` contains 130 `.py` files. Most fall into one of three buckets: top-level orchestrators invoked via `subprocess.run()` from `Server/main.py`, helpers imported by those orchestrators, or copies of the PDDL grounder library shipped in four variants (one per metric × heuristic). Dead files are the exceptions, not the rule.
 
-- <!-- filled in during Task 5 -->
+### Live — orchestrator scripts (invoked via `subprocess.run()` from `Server/main.py`)
 
-### Dead files (no reference found)
+| Script | Invoker | Notes |
+|---|---|---|
+| `_start_i_Exam/generate_pddl_from_json.py` | `Server/main.py:138` | **Path-case bug:** `Server/main.py:133` says `_start_i_EXAM` but the directory on disk is `_start_i_Exam`. Works on macOS (case-insensitive APFS), breaks on Linux. Logged as `BUG-CODE-002`. |
+| `_build_plan/modify_goal.py` | `Server/main.py:202` | |
+| `_build_plan/build_optimal_plan.py` | `Server/main.py:218` | |
+| `_build_plan/build_explanation_for_plan.py` | `Server/main.py:225` | Adds `../handler` to `sys.path` to import `build_api`, `build_explanation`. |
+| `_build_plan/build_topk_plan.py` | `Server/main.py:287` | Adds `../../forbiditerative` to `sys.path`. |
+| `_build_plan/build_explanations_for_topk_plans.py` | `Server/main.py:320` | |
+| `handler/generate_plan_to_data.py` | `Server/main.py:232` | |
+| `handler/generate_multipleplan_to_data.py` | `Server/main.py:313` | |
+| `handler/build_metric1_files.py` | `Server/main.py:457` | |
+| `handler/build_metric2_files.py` | `Server/main.py:648` | |
+| `handler/build_metric2_domain_problem.py` | `Server/main.py:641` | |
+| `handler/pddl_option_m1.py` | `Server/main.py:512` | |
+| `handler/pddl_option_m2.py` | `Server/main.py:701` | |
+| `_metric1/build_metric1_main.py` | `Server/main.py:489` | |
+| `_metric1/build_solutions_domain.py` | `Server/main.py:547` | |
+| `_metric1/build_validation_file.py` | `Server/main.py:548` | |
+| `_metric1/build_llm_for_explanations.py` | `Server/main.py:549` | |
+| `_metric1/extract_cves.py` | `Server/main.py:571` | |
+| `_metric2/generate_goal_pddl.py` | `Server/main.py:630` | |
+| `_metric2/build_metric2_main.py` | `Server/main.py:674` | |
+| `_metric2/generate_initial_plan_to_data.py` | `Server/main.py:715` | |
+| `_metric2/generate_final_plan_to_data.py` | `Server/main.py:758` | |
+| `_metric2/build_solutions_domain.py` | `Server/main.py:755` | |
+| `_metric2/build_validation_file.py` | `Server/main.py:756` | |
+| `_metric2/build_llm_for_explanations.py` | `Server/main.py:757` | |
 
-- <!-- filled in during Task 5 -->
+### Live — helpers (imported by an orchestrator)
+
+| Script | Imported by |
+|---|---|
+| `handler/build_api.py` | `_build_plan/build_explanation_for_plan.py:9`, `_build_plan/build_explanations_for_topk_plans.py:13`, `_metric2/build_metric2_main.py:12` |
+| `handler/build_explanation.py` | `_build_plan/build_explanation_for_plan.py:8`, `_build_plan/build_explanations_for_topk_plans.py:12`, `_metric2/build_metric2_main.py:13` |
+| `_metric1/utils.py` | `_metric1/build_metric1_main.py:18` and most `_metric1/build_*` files |
+| `_metric1/build_helpers.py` | `_metric1/build_metric1_main.py:19`, `_metric1/build_validation_file.py:5` |
+| `_metric1/build_llm_for_options.py` | `_metric1/build_metric1_main.py:20` |
+| `_metric1/clean-result.py` | invoked as a subprocess by `_metric1/build_metric1_main.py:319` |
+| `_metric2/utils.py` | `_metric2/build_metric2_main.py:9` and most `_metric2/build_*` files |
+| `_metric2/build_helpers.py` | `_metric2/build_metric2_main.py:16`, `_metric2/build_validation_file.py:6` |
+| `Metric1/{no,with}_heuristic/src/Metric1_Network_*_Heuristic.py` | `_metric1/build_metric1_main.py:16-17` (package import) |
+| `Metric2/{no,with}_heuristic/src/Metric2_Network_*_Heuristic.py` | `_metric2/build_metric2_main.py:14-15` (package import) |
+
+The four `Metric*/{no,with}_heuristic/src/` packages each pull in `Problem.py`, `Search.py`, `PDDLhelp.py`, `Explainer.py`, `Object_Counter.py`, `parsing.py`, `human_readable_chnages.py` (sic), and the full `grounder/` subpackage transitively. These ~50 files are **all live**, but ~80% of their content is duplicated across the four variants and is itself a copy of the PDDL grounder shipped with `Backend/forbiditerative/`. Phase 1 should consolidate to a single shared library.
+
+### Dead files (no reference found anywhere)
+
+| File | Evidence |
+|---|---|
+| `Backend/pages/_build_plan/build_validation_plan.py` | `grep -r "build_validation_plan"` returns zero hits across the entire repo. |
+| `Backend/pages/handler/copy_network.py` | Self-runnable script; not invoked from `Server/main.py` or any other Python file. (Top-of-file constants suggest it was an early dev helper to seed `_metric2/graphData/` from `Backend/pages/data/`.) |
+| `Backend/pages/_metric2/build_llm_for_options.py` | The only import is at `_metric2/build_metric2_main.py:17` and it is commented out. The `build_helpers.py:65` reference is also commented. The `_metric1/` sibling is live; only the m2 copy is dead. |
+
+### Suspected-dead test fixtures (validate during Phase 1)
+
+- `Backend/pages/_metric1/Metric1/{no,with}_heuristic/src/test.py` — both files. Single `print()` calls; not part of the package's public API.
+- `Backend/pages/_metric2/Metric2/{no,with}_heuristic/src/test.py` — same pattern.
+
+These four are fixture leftovers from the upstream planner library but are not referenced from any iEXAM code.
+
+### Broken reference (causes silent runtime failure)
+
+- `_metric2/build_metric2_main.py:159` does `clean_up_path = os.path.join(base_dir, 'clean-result.py')` (where `base_dir` is `_metric2/`), then `subprocess.run(['python3', clean_up_path], capture_output=True, text=True)`. But `_metric2/clean-result.py` does not exist — the file lives at `_metric1/clean-result.py`. The subprocess fails silently because `capture_output=True` swallows stderr and the return code is never checked. Logged as `BUG-CODE-003`.
 
 ---
 
