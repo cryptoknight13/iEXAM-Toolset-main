@@ -15,7 +15,7 @@
 |---|---|
 | P0 | 1 |
 | P1 | _ |
-| P2 | _ |
+| P2 | 1 |
 | P3 | 1 |
 
 ---
@@ -43,6 +43,21 @@
   - [ ] **User action required:** rotate both compromised keys at the NVIDIA Integrate console (the originals are in the chat transcript and the pre-redaction commit may still exist on the filesystem/clipboard).
   - [ ] Phase 1: add a startup check that fails fast with a clear message when `NVIDIA_API_KEY` is unset.
   - [ ] Phase 1: consider pre-commit hook (e.g. `gitleaks`, `detect-secrets`) to prevent regressions.
+
+---
+
+### BUG-CODE-001 — `/api/continue-m2-analysis` handler is misnamed `continue_m1_analysis`
+
+- **Severity:** P2 (route still works because FastAPI captures the function before the next definition shadows the symbol; risk is on debugging, lint, and maintainability — a future refactor that imports `continue_m1_analysis` from `Server.main` will get the m2 implementation)
+- **Flow:** Flow 4 — Metric2 (analysis continuation step)
+- **Repro steps:**
+  1. Open `Server/main.py`.
+  2. Inspect lines 543–550 (`/api/continue-m1-analysis` route, handler `continue_m1_analysis`).
+  3. Inspect lines 751–760 (`/api/continue-m2-analysis` route — handler is also named `continue_m1_analysis` and is a separate definition that calls the m2 pipeline).
+- **Observed:** Two separate functions share the name `continue_m1_analysis`. Python keeps only the second binding for the symbol; FastAPI keeps both routes wired correctly because each `@app.post(...)` decorator runs at definition time.
+- **Expected:** The second handler should be `continue_m2_analysis`.
+- **Evidence:** `Server/main.py:544` and `Server/main.py:752` (rename target). Five other handler-name reuses follow the same copy-paste pattern (see `docs/phase-0/CLEANUP.md` "Duplicate handler-name groups").
+- **Suspected root cause:** `/api/save-goal-m2` block at `Server/main.py:611` was duplicated from the m1 block and the inner handler names were not updated — same template applies to `get_options`, `save_option`, `save_heuristic_choice`, and most visibly here.
 
 ---
 
