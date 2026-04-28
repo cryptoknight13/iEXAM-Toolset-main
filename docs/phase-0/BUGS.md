@@ -15,7 +15,7 @@
 |---|---|
 | P0 | 1 |
 | P1 | 1 |
-| P2 | 3 |
+| P2 | 4 |
 | P3 | 1 |
 
 ---
@@ -94,6 +94,26 @@
 - **Expected:** The second handler should be `continue_m2_analysis`.
 - **Evidence:** `Server/main.py:544` and `Server/main.py:752` (rename target). Five other handler-name reuses follow the same copy-paste pattern (see `docs/phase-0/CLEANUP.md` "Duplicate handler-name groups").
 - **Suspected root cause:** `/api/save-goal-m2` block at `Server/main.py:611` was duplicated from the m1 block and the inner handler names were not updated — same template applies to `get_options`, `save_option`, `save_heuristic_choice`, and most visibly here.
+
+---
+
+### BUG-API-001 — `/api/generate-pddl` leaks Python tracebacks with absolute server paths on error
+
+- **Severity:** P2 (information disclosure + poor UX. Not a P1 because the deployment target is single-user local desktop; on a hardened multi-user deployment this would jump to P1.)
+- **Flow:** Flow 1 — Start (PDDL generation). Same pattern likely affects every `subprocess.run(..., check=True)` route that re-raises `e.stderr`.
+- **Repro steps:**
+  1. From a clean state (no `Backend/pages/data/node-data.json`), `curl -s -X POST http://127.0.0.1:8000/api/generate-pddl`.
+  2. Observe the 500 response.
+- **Observed:** Response body is a JSON object with a single `detail` field containing a full Python traceback, including the file `/Users/rakeshpodder/Documents/GitHub/iEXAM-Toolset/Backend/pages/_start_i_EXAM/generate_pddl_from_json.py` line 19 and the absolute path of the missing data file. The traceback exposes:
+  - The deployer's home directory and project location on disk
+  - Python interpreter implementation details
+  - The internal directory layout (`_start_i_EXAM`, `data/`)
+- **Expected:** A short, human-readable error envelope: `{"error":{"code":"PDDL_INPUT_MISSING","message":"Upload network data files first."}}` with HTTP 400 (or 409 if you prefer "wrong state"). The full traceback should land in `Logs/log.txt` only.
+- **Evidence:**
+  - `Server/main.py:147`: `raise HTTPException(status_code=500, detail=e.stderr)`.
+  - Captured response in `docs/phase-0/api-traces/flow1.txt`.
+- **Suspected root cause:** Easy debugging shortcut during early development. Other 500 paths in `Server/main.py` follow the same pattern (e.g. `:299`, `:325`, `:478`, `:497`, `:574`, `:635`, `:683`) and likely have the same leak.
+- **Phase 1 fix:** Centralize subprocess-error handling: catch `CalledProcessError`, log the full stderr to `Logs/log.txt`, and return a sanitized error code + message. Tie into the v2 error envelope shape.
 
 ---
 

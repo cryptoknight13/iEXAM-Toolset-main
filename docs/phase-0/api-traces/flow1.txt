@@ -1,0 +1,66 @@
+=== Flow 1.1: POST /api/upload ===
+{"success":true,"files":[{"original":"node-data.json","saved_as":"node-data.json","path":"/Users/rakeshpodder/Documents/GitHub/iEXAM-Toolset/Backend/pages/data/node-data.json"},{"original":"connectivity-edge.json","saved_as":"connectivity-edge.json","path":"/Users/rakeshpodder/Documents/GitHub/iEXAM-Toolset/Backend/pages/data/connectivity-edge.json"},{"original":"cve-data.json","saved_as":"cve-data.json","path":"/Users/rakeshpodder/Documents/GitHub/iEXAM-Toolset/Backend/pages/data/cve-data.json"},{"original":"cve-in-node.json","saved_as":"cve-in-node.json","path":"/Users/rakeshpodder/Documents/GitHub/iEXAM-Toolset/Backend/pages/data/cve-in-node.json"}]}
+HTTP 200 | 0.095007s
+client-measured: 212ms
+
+total 40
+drwxr-xr-x@ 7 rakeshpodder  staff   224 Apr 28 01:59 .
+drwxr-xr-x@ 8 rakeshpodder  staff   256 Oct 30 18:50 ..
+-rw-r--r--@ 1 rakeshpodder  staff     0 Apr 21 11:55 .gitkeep
+-rw-r--r--@ 1 rakeshpodder  staff   785 Apr 28 01:59 connectivity-edge.json
+-rw-r--r--@ 1 rakeshpodder  staff  5682 Apr 28 01:59 cve-data.json
+-rw-r--r--@ 1 rakeshpodder  staff   421 Apr 28 01:59 cve-in-node.json
+-rw-r--r--@ 1 rakeshpodder  staff  2201 Apr 28 01:59 node-data.json
+=== Flow 1.2: POST /api/generate-pddl ===
+{"success":true}
+HTTP 200 | 0.071927s
+client-measured: 111ms
+
+--- pddl artifacts ---
+total 88
+drwxr-xr-x@ 4 rakeshpodder  staff    128 Apr 28 02:01 .
+drwxr-xr-x@ 8 rakeshpodder  staff    256 Apr 28 02:01 ..
+-rw-r--r--@ 1 rakeshpodder  staff  31644 Apr 28 02:01 NetDomain.pddl
+-rw-r--r--@ 1 rakeshpodder  staff   9681 Apr 28 02:01 NetProblem.pddl
+
+=== Flow 1.3: GET /api/download/netdomain ===
+HTTP/1.1 200 OK
+date: Tue, 28 Apr 2026 08:01:50 GMT
+server: uvicorn
+content-type: application/octet-stream
+accept-ranges: bytes
+content-disposition: attachment; filename="NetDomain.pddl"
+content-length: 31644
+last-modified: Tue, 28 Apr 2026 08:01:09 GMT
+etag: "914ce5b4f88858dd2bdfce672c507b06"
+
+
+HTTP 200 | 0.011247s | 31644 bytes
+
+=== Flow 1.4: GET /api/download/netproblem ===
+HTTP/1.1 200 OK
+date: Tue, 28 Apr 2026 08:01:50 GMT
+server: uvicorn
+content-type: application/octet-stream
+accept-ranges: bytes
+content-disposition: attachment; filename="NetProblem.pddl"
+content-length: 9681
+last-modified: Tue, 28 Apr 2026 08:01:09 GMT
+etag: "bce12d67527c99be6ac39ef5117b576d"
+
+
+HTTP 200 | 0.002282s | 9681 bytes
+
+=== Flow 1.5: GET /api/goals (used by GoalDropdown) ===
+["Web Server A","Web Server B","Mail Server A","Mail Server B","DNS Server A","DNS Server B","Database Server A","Database Server B","Database Server C","FTP Server A","FTP Server B","FTP Server C","Admin Server A","Admin Server B"]
+HTTP 200 | 0.003102s
+
+=== Flow 1.6: POST /api/save-goal (user picks a goal node) ===
+{"status":"ok"}
+HTTP 200 | 0.046128s
+goal.txt now contains:
+Web Server A
+
+=== Flow 1 negative test: POST /api/generate-pddl with no data files ===
+{"detail":"Traceback (most recent call last):\n  File \"/Users/rakeshpodder/Documents/GitHub/iEXAM-Toolset/Backend/pages/_start_i_EXAM/generate_pddl_from_json.py\", line 19, in <module>\n    with open(os.path.join(data_dir, \"node-data.json\")) as f:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nFileNotFoundError: [Errno 2] No such file or directory: '/Users/rakeshpodder/Documents/GitHub/iEXAM-Toolset/Backend/pages/_start_i_EXAM/../data/node-data.json'\n"}
+HTTP 500 | 0.038384s
