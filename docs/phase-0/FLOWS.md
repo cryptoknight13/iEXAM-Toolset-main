@@ -52,19 +52,56 @@ Each flow is a section below. Sections are filled in during Tasks 8-11.
 
 ## Flow 2 — Plan (Optimal + Top-K)
 
-- **Purpose:** _
+- **Purpose:** Generate two artifacts: (a) the **optimal** attack plan from any attacker entry point to the user-selected goal, computed by Fast Downward; (b) the **top-K** plans from the same network/goal, computed by ForbidIterative. Each plan is then handed to the NVIDIA Nemotron-Super-49b LLM for a natural-language explanation.
 - **Entry point URL:** `/plan`
-- **Prerequisites:** _
-- **User steps:** _
-- **API call sequence:**
+- **Prerequisites:** Flow 1 must have completed: `Backend/pages/data/{node-data, connectivity-edge, cve-data, cve-in-node}.json` and `Backend/pages/data/goal.txt` must exist; `Backend/pddl/{NetDomain,NetProblem}.pddl` must exist.
+- **User steps:**
+  1. Open `/plan` (renders `Frontend/src/pages/Plan.js`).
+  2. Click "Generate Optimal Plan" → calls `POST /api/build-optimal-plan`. The button stays disabled while the call is in flight (~30-90 s including LLM round-trip).
+  3. Page automatically calls `GET /api/optimal-plan` and `GET /api/plan-explanation` to populate the plan view and the explanation text.
+  4. (Optional) Pick a *K* in the top-K controls and click "Generate Top-K". The frontend calls `POST /api/topk/config` (saves K) then `POST /api/build-topk-plan`. Wall time scales with *K* (~1-2 minutes for K=2 here).
+  5. Page calls `GET /api/topk-plans` (LLM explanations) and `GET /api/topk-plans-pddl` (raw planner output).
+  6. Visualization layer (`AttackGraph.jsx`) calls `GET /api/graph-data/connectivity-edge.json` for the topology and `GET /api/plan-graph-data/connectivity-edge.json` for the plan-edge overlay.
+- **API call sequence (measured 2026-04-28, server warm, K=2):**
 
   | # | Method | Endpoint | Request body | Response | Latency |
   |---|---|---|---|---|---|
+  | 1 | POST | `/api/build-optimal-plan` | (empty) | `200 {"success":true}` | **37 s** (1st run) / **84 s** (re-run) — Fast Downward plus LLM call |
+  | 2 | GET | `/api/optimal-plan` | — | `200` plain text plan (327 bytes) | 13 ms |
+  | 3 | GET | `/api/plan-explanation` | — | `200` plain text — **content is the LLM prompt template, not an explanation** | 1 ms |
+  | 4 | POST | `/api/topk/config` | `{"k":2}` | `200 {"success":true,"k":2}` | 5 ms |
+  | 5 | POST | `/api/build-topk-plan` | (empty) | `200 {"success":true}` | **118 s** — ForbidIterative + 2× LLM call |
+  | 6 | GET | `/api/topk-plans` | — | `200 {"success":true,"plans":[null,null]}` — **both explanations are null** | 18 ms |
+  | 7 | GET | `/api/topk-plans-pddl` | — | `200 application/json` (1,246 bytes) — raw planner output is correct | 2 ms |
+  | 8 | GET | `/api/graph-data/connectivity-edge.json` | — | `200 application/json` (623 bytes) — full topology | 6 ms |
+  | 9 | GET | `/api/plan-graph-data/connectivity-edge.json` | — | `200 {"ce0":["n0","n1"]}` (19 bytes — one edge) | 1 ms |
+  | 10 (neg.) | GET | `/api/plan-graph-data/MISSING.json` | — | `404 {"detail":"MISSING.json not found in plan graphData"}` | 1 ms |
 
-- **Inputs produced:** _
-- **Outputs produced:** _
-- **Pain points observed:** _
-- **Screenshots:** `screenshots/flow2-*.png`
+  Raw trace: `docs/phase-0/api-traces/flow2.txt`.
+
+- **Inputs produced (on disk):**
+  - `Backend/pages/_build_plan/results/optimal_plan.txt` — Fast Downward output
+  - `Backend/pages/_build_plan/results/optimal_plan.json` — same plan + cost as JSON
+  - `Backend/pages/_build_plan/results/explanation_for_plan.txt` — **broken: contains the input prompt template, not the LLM explanation. See `BUG-LLM-001`.**
+  - `Backend/pages/_build_plan/results/topk_plans.json` — ForbidIterative top-K plans + costs
+  - `Backend/pages/_build_plan/results/Top_k_plan_explanations.json` — **broken: every `explanation` field is `null`. Same root cause as `BUG-LLM-001`.**
+  - `Backend/pages/_build_plan/results/topk_k.txt` — last-saved K
+  - `Backend/pages/_build_plan/graphData/{connectivity-edge,...}.json` — visualization sources (mirror of upload)
+- **Outputs produced (visible to the user):**
+  - The plan text (works).
+  - The English explanation (**does not work** — the user sees the prompt template).
+  - Top-K plans (raw planner output works; explanations are null).
+  - Attack-graph overlay (works for the topology layer; the plan layer renders only the first edge of the optimal plan because `/api/plan-graph-data/...` returns only one edge — confirm in Phase 1 whether that's intentional or another bug).
+- **Pain points observed (Track A — programmatic):**
+  - **`BUG-LLM-001` (P1, new, logged in `BUGS.md`).** The streaming OpenAI/NVIDIA SDK occasionally yields chunks with empty `choices` (e.g. the final usage-only chunk). `Backend/pages/handler/build_api.py:45` does `chunk.choices[0].delta.content` without guarding. The `IndexError` is caught by the broad `except Exception`, the function returns `None`, and `build_explanation_for_plan.py:38` treats that as a fallthrough — leaving the prompt template on disk. **Repro is deterministic** with the live key on 2026-04-28. This breaks the product's main value-add (English plan explanations) on every Plan + Metric flow.
+  - **No progress feedback during 30-120 s blocking calls.** `/api/build-optimal-plan` and `/api/build-topk-plan` block the request until all subprocesses (Fast Downward + LLM + plan-data writer) finish. The UI just spins. v2 should switch to job IDs + SSE / polling — the existing `/api/graph-events` SSE channel is a partial precedent.
+  - **Top-K diversity looks degenerate.** With K=2, plan #2 was the same exploit action repeated twice (cost 3) — i.e. ForbidIterative isn't generating meaningfully different plans for this network. Could be a tooling issue, not a server bug; flag for Phase 1 review.
+  - **`/api/plan-graph-data/{filename}` returns only one edge.** With a 2-action plan that traverses one edge (attacker → web-server-a), the response is a single `{"ce0":["n0","n1"]}`. If a longer plan would correctly return its full edge set is unverified — re-test in Flow 3/4 where plans are longer.
+  - **`/api/topk-plans` swallows JSON parse errors.** `Server/main.py:351` catches every `Exception` and returns an empty list. A malformed `Top_k_plan_explanations.json` would silently degrade to "no plans" instead of surfacing the parse error.
+  - **`/api/build-topk-plan` mixes error-handling styles.** It calls subprocess with `check=False` and reads `res.returncode`, then raises `HTTPException` from inside the same `try` block whose `except` catches `CalledProcessError` only — meaning the explicit `HTTPException` re-raise in `:311` is the only way the user-facing error is surfaced for the first subprocess; the next two subprocesses use `check=True` and fall back to `e.stderr` (re-introducing the BUG-API-001 traceback leak).
+- **Pain points observed (Track B — UI):** _filled in during Task 14_
+- **Screenshots:** `screenshots/flow2-*.png` (Track B — Task 14)
+- **Track A artifacts:** `docs/phase-0/api-traces/flow2.txt`
 
 ---
 

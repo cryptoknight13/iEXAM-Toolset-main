@@ -14,7 +14,7 @@
 | Severity | Count |
 |---|---|
 | P0 | 1 |
-| P1 | 1 |
+| P1 | 2 |
 | P2 | 4 |
 | P3 | 1 |
 
@@ -94,6 +94,45 @@
 - **Expected:** The second handler should be `continue_m2_analysis`.
 - **Evidence:** `Server/main.py:544` and `Server/main.py:752` (rename target). Five other handler-name reuses follow the same copy-paste pattern (see `docs/phase-0/CLEANUP.md` "Duplicate handler-name groups").
 - **Suspected root cause:** `/api/save-goal-m2` block at `Server/main.py:611` was duplicated from the m1 block and the inner handler names were not updated — same template applies to `get_options`, `save_option`, `save_heuristic_choice`, and most visibly here.
+
+---
+
+### BUG-LLM-001 — Streaming chunk handler crashes on empty `choices`, silently returns no explanation
+
+- **Severity:** P1 (major feature silently producing wrong output. The LLM-generated plan and option explanations are the product's primary value-add — without them, the user is shown either a raw S-expression PDDL plan or a `null` field. The planner output itself is fine.)
+- **Flow:** Flow 2 (`/api/build-optimal-plan` and `/api/build-topk-plan`), Flow 3 (`/api/m1-analysis`), Flow 4 (`/api/m2-analysis`). Anywhere `process_explanation_file` or `process_options_file` from `Backend/pages/handler/build_api.py` is called.
+- **Repro steps:**
+  1. With a valid `NVIDIA_API_KEY` and `Backend/pages/data/goal.txt = "Web Server A"`:
+     ```
+     rm -f Backend/pages/_build_plan/results/explanation_for_plan.txt
+     curl -s -X POST http://127.0.0.1:8000/api/build-optimal-plan
+     ```
+  2. Wait ~30-90 s. Endpoint returns `{"success":true}`.
+  3. `head -3 Backend/pages/_build_plan/results/explanation_for_plan.txt` → observe it contains the raw PDDL plan and the system prompt template, not an LLM explanation.
+  4. Equivalent direct LLM repro (no server needed):
+     ```python
+     for chunk in completion:
+         if chunk.choices[0].delta.content is not None:
+             ...
+     ```
+     raises `IndexError: list index out of range` on the final usage-only chunk.
+- **Observed:** `IndexError` is caught by the bare `except Exception as e:` in `build_api.py:51`, the function `print`s an error and falls through to an implicit `return None`. `build_explanation_for_plan.py:38` does `if explanation:` — `None` is falsy, so the file is left as the prompt template that step 1 wrote to disk. The `WARNING: Failed to generate an explanation` line lands in `Logs/log.txt:WARNING` (line `2026-04-28 02:11:39,666` in the local copy) but the HTTP response is still `200 {"success":true}`, so neither the user nor the frontend ever knows.
+- **Expected:** Streaming loop must guard `chunk.choices` for empty lists (NVIDIA's OpenAI-compatible API emits a final chunk with empty `choices` carrying the `usage` field). The fix is one line:
+  ```python
+  for chunk in completion:
+      if not chunk.choices:
+          continue
+      delta_content = chunk.choices[0].delta.content
+      if delta_content:
+          response_text += delta_content
+  ```
+- **Evidence:**
+  - `Backend/pages/handler/build_api.py:32-49` (`process_explanation_file`) and `:74-90` (`process_options_file`) — both have the same broken pattern.
+  - Diagnostic run on 2026-04-28 with `max_tokens=65536`: 89 chunks, `content_chars=972`, `reasoning_chars=2508`, `last_finish_reason=stop`. Production code path raised `IndexError`.
+  - `docs/phase-0/api-traces/flow2.txt` — the live `/api/build-topk-plan` returns `{"plans":[null,null]}`.
+  - `Logs/log.txt` — repeated `WARNING - Failed to generate an explanation for the plan.` lines on every Plan run.
+- **Suspected root cause:** Code copy/pasted from a non-streaming OpenAI snippet without adapting for the streaming control-flow corner cases. The `except Exception:` block is broad enough to mask the resulting `IndexError`, hiding the bug behind a "successful" 200 response.
+- **Phase 1 fix:** apply the patch above to both `process_explanation_file` and `process_options_file`. Also: log a real error (with `logging.error`) instead of `print`, and have the caller surface the failure as a 502 to the frontend so the user sees "explanation unavailable" instead of the prompt template.
 
 ---
 

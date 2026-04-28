@@ -1,0 +1,73 @@
+=== Flow 2.1: POST /api/build-optimal-plan (LLM call inside) ===
+{"success":true}
+HTTP 200 | 37.083568s
+client-measured: 37117ms
+---
+total 40
+drwxr-xr-x@  6 rakeshpodder  staff   192 Apr 28 02:05 .
+drwxr-xr-x@ 12 rakeshpodder  staff   384 Mar 30 23:26 ..
+-rw-r--r--@  1 rakeshpodder  staff  4155 Apr 28 02:05 explanation_for_plan.txt
+-rw-r--r--@  1 rakeshpodder  staff   608 Apr 28 02:05 optimal_plan.json
+-rw-r--r--@  1 rakeshpodder  staff   327 Apr 28 02:05 optimal_plan.txt
+-rw-r--r--@  1 rakeshpodder  staff     1 Mar 30 23:26 topk_k.txt
+
+=== Flow 2.2: GET /api/optimal-plan (text) ===
+(attacker-has-access-to-web-server-a web-server-a attacker1)
+(attacker-exploit-cve-2015-1635-to-compromise-web-server-a web-server-a attacker1 windows-7-spi-or-windows-server-2008-r2-spi-or-windows-8-or-windows-8-dot-1-or-windows-server-2012-gold-or-windows-server-2012-r2 http-requests http-dot-system)
+; cost = 2 (unit cost)
+
+HTTP 200 | 0.013010s
+
+=== Flow 2.3: GET /api/plan-explanation (LLM text) ===
+(first 800 chars)
+(attacker-has-access-to-web-server-a web-server-a attacker1)
+(attacker-exploit-cve-2015-1635-to-compromise-web-server-a web-server-a attacker1 windows-7-spi-or-windows-server-2008-r2-spi-or-windows-8-or-windows-8-dot-1-or-windows-server-2012-gold-or-windows-server-2012-r2 http-requests http-dot-system)
+; cost = 2 (unit cost)
+
+
+You are a concise, precise prompt-following assistant.
+Your job: take a single-line input containing one or more S-expression style attack actions (each in parentheses) optionally followed by ; cost = N, and produce a numbered, human-readable explanation for each action — formatted exactly like the example below.
+
+INPUT assumptions
+
+Actions are separated by whitespace and/or newlines; each action is an s-expression that begins with ( and ends with ).
+
+Ignore any tr
+...(truncated)
+    4155 /tmp/explanation.txt
+
+=== Flow 2.4: POST /api/topk/config (k=2) ===
+{"success":true,"k":2}
+HTTP 200 | 0.005127s
+
+=== Flow 2.5: POST /api/build-topk-plan (forbiditerative + LLM x k) ===
+{"success":true}
+HTTP 200 | 117.659157s
+client-measured: 117674ms
+total 56
+drwxr-xr-x@  8 rakeshpodder  staff   256 Apr 28 02:18 .
+drwxr-xr-x@ 12 rakeshpodder  staff   384 Apr 28 02:16 ..
+-rw-r--r--@  1 rakeshpodder  staff   130 Apr 28 02:18 Top_k_plan_explanations.json
+-rw-r--r--@  1 rakeshpodder  staff  4155 Apr 28 02:10 explanation_for_plan.txt
+-rw-r--r--@  1 rakeshpodder  staff   608 Apr 28 02:10 optimal_plan.json
+-rw-r--r--@  1 rakeshpodder  staff   327 Apr 28 02:10 optimal_plan.txt
+-rw-r--r--@  1 rakeshpodder  staff     1 Apr 28 02:16 topk_k.txt
+-rw-r--r--@  1 rakeshpodder  staff  1074 Apr 28 02:16 topk_plans.json
+
+=== Flow 2.6: GET /api/topk-plans (explanations) ===
+{"success":true,"plans":[null,null]}
+HTTP 200 | 0.017658s
+
+=== Flow 2.7: GET /api/topk-plans-pddl (raw plans) ===
+
+HTTP 200 | 0.001603s | 1246 bytes
+
+=== Flow 2.8: GET /api/graph-data/connectivity-edge.json ===
+HTTP 200 | 0.005776s | 623 bytes
+
+=== Flow 2.9: GET /api/plan-graph-data/connectivity-edge.json ===
+HTTP 200 | 0.001420s | 19 bytes
+
+=== Flow 2.10: GET /api/plan-graph-data/MISSING.json (negative test) ===
+{"detail":"MISSING.json not found in plan graphData"}
+HTTP 404 | 0.000830s
