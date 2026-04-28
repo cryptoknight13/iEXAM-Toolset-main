@@ -1,0 +1,58 @@
+=== Flow 3.1: GET /api/goal-txt ===
+Web Server A
+HTTP 200 | 0.005762s
+
+=== Flow 3.2: GET /api/optimal-plan-json ===
+{"domain":"/Users/rakeshpodder/Documents/GitHub/iEXAM-Toolset/Backend/pages/_build_plan/../../pddl/NetDomain.pddl","problem":"/Users/rakeshpodder/Documents/GitHub/iEXAM-Toolset/Backend/pages/_build_plan/../../pddl/newNetProblem.pddl","plan":["(attacker-has-access-to-web-server-a web-server-a attacker1)","(attacker-exploit-cve-2015-1635-to-compromise-web-server-a web-server-a attacker1 windows-7-spi-or-windows-server-2008-r2-spi-or-windows-8-or-windows-8-dot-1-or-windows-server-2012-gold-or-windows-server-2012-r2 http-requests http-dot-system)"],"cost":2}
+HTTP 200 | 0.001816s
+
+=== Flow 3.3: POST /api/run-metric1-files ===
+{"success":true}
+HTTP 200 | 0.030128s
+
+=== Flow 3.4: POST /api/save-heuristic-m1 (without heuristic) ===
+{"saved":true}
+HTTP 200 | 0.001564s
+
+=== Flow 3.5: POST /api/m1-analysis (LLM: options) ===
+HTTP 200 | 11.947496s | 9774 bytes
+client-measured: 11989ms
+(response — first 400 chars):
+{"success":true,"stdout":"INFO     planner time limit: None\nINFO     planner memory limit: None\n\nINFO     Running translator.\nINFO     translator stdin: None\nINFO     translator time limit: None\nINFO     translator memory limit: None\nINFO     translator command line string: /Users/rakeshpodder/Documents/GitHub/iEXAM-Toolset/.iEXAM/bin/python3 -m translate /Users/rakeshpodder/Documents/GitHu
+
+--- options files written ---
+total 32
+drwxr-xr-x@  7 rakeshpodder  staff  224 Mar 12 22:23 .
+drwxr-xr-x@ 17 rakeshpodder  staff  544 Apr 28 02:26 ..
+-rw-r--r--@  1 rakeshpodder  staff    0 Apr 21 00:51 cves.txt
+-rw-r--r--@  1 rakeshpodder  staff    1 Apr 28 02:24 heuristic_option.txt
+-rw-r--r--@  1 rakeshpodder  staff  236 Apr 28 02:26 pddl_options.txt
+-rw-r--r--@  1 rakeshpodder  staff  200 Apr 28 02:26 pddl_options_normalized.txt
+-rw-r--r--@  1 rakeshpodder  staff   96 Apr 21 00:51 user_selected_option.txt
+
+=== Flow 3.6: GET /api/options-m1 ===
+HTTP 200 | 0.001785s | 473 bytes
+(first 400 chars):
+{"options":["Option 1: Make a change in http dot system","Option 2: Make a change in windows 7 spi or windows server 2008 r2 spi or windows 8 or windows 8 dot 1 or windows server 2012 gold or windows server 2012 r2"],"raw_options":["{'has-initial-state-has-n1-function-1-dot-1 http-dot-system'}","{'has-initial-state-has-n1-system-1-dot-1 windows-7-spi-or-windows-server-2008-r2-spi-or-windows-8-or-w
+
+=== Flow 3.7: POST /api/save-option (option 1) ===
+{"saved":true}
+HTTP 200 | 0.005507s
+
+=== Flow 3.8: POST /api/continue-m1-analysis (LLM: explanations) ===
+{"success":true}
+HTTP 200 | 40.193234s
+client-measured: 40209ms
+--- m1 results ---
+total 8
+drwxr-xr-x@ 3 rakeshpodder  staff   96 Apr 28 02:29 .
+drwxr-xr-x@ 5 rakeshpodder  staff  160 Apr 28 02:26 ..
+-rw-r--r--@ 1 rakeshpodder  staff   25 Apr 28 02:29 all_explanations.txt
+
+=== Flow 3.9: GET /api/m1-results ===
+No explanation generated.
+HTTP 200 | 0.005490s
+
+=== Flow 3.10: GET /api/cves ===
+{"cves":[]}
+HTTP 200 | 0.002197s

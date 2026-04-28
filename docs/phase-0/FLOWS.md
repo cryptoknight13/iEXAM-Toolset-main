@@ -107,19 +107,59 @@ Each flow is a section below. Sections are filled in during Tasks 8-11.
 
 ## Flow 3 — Metric1 (with / without heuristic)
 
-- **Purpose:** _
+- **Purpose:** Compute Metric1 — the smallest set of *defensive changes* (per-node configuration tweaks) that would invalidate the optimal attack plan. The user picks "with" or "without" heuristic, the planner enumerates candidate option sets, the user selects one, and the system re-plans against the modified network and produces an LLM-generated English explanation of which CVE was the choke point.
 - **Entry point URL:** `/metric1`
-- **Prerequisites:** _
-- **User steps:** _
-- **API call sequence:**
+- **Prerequisites:** Flow 1 + Flow 2 must have completed: `Backend/pages/data/goal.txt` and `Backend/pages/_build_plan/results/optimal_plan.{txt,json}` must exist.
+- **User steps:**
+  1. Open `/metric1` (renders `Frontend/src/pages/Metric1.js`).
+  2. Page calls `GET /api/goal-txt` and `GET /api/optimal-plan-json` to display the current goal and plan.
+  3. Click "Run Metric1" → calls `POST /api/run-metric1-files` to materialise the metric-specific PDDL inputs (`build_metric1_files.py`).
+  4. Pick "with heuristic" or "without heuristic" → `POST /api/save-heuristic-m1` saves the choice (`1` for without, `2` for with).
+  5. Click "Generate Options" → `POST /api/m1-analysis` runs the planner enumeration + the deterministic option-normalizer + (separately, in `build_llm_for_options.py`) an LLM call that's discarded by the frontend.
+  6. Frontend reads `GET /api/options-m1` and renders the normalized options.
+  7. User picks an option → `POST /api/save-option`.
+  8. Click "Continue Analysis" → `POST /api/continue-m1-analysis` runs solutions/validate/explain/extract-cves; the explain step is the LLM call.
+  9. Frontend calls `GET /api/m1-results` for the explanation and `GET /api/cves` for the highlighted CVE list.
+- **API call sequence (measured 2026-04-28, server warm, "without heuristic", option 1):**
 
   | # | Method | Endpoint | Request body | Response | Latency |
   |---|---|---|---|---|---|
+  | 1 | GET | `/api/goal-txt` | — | `200` plain text "Web Server A" | 6 ms |
+  | 2 | GET | `/api/optimal-plan-json` | — | `200 {"domain":"/Users/.../NetDomain.pddl","problem":"...","plan":[…],"cost":2}` — **leaks absolute server paths** | 2 ms |
+  | 3 | POST | `/api/run-metric1-files` | (empty) | `200 {"success":true}` | 30 ms |
+  | 4 | POST | `/api/save-heuristic-m1` | `{"choice":"without"}` | `200 {"saved":true}` | 2 ms |
+  | 5 | POST | `/api/m1-analysis` | (empty) | `200 {"success":true,"stdout":"<full Fast Downward log including absolute /Users/... paths>"}` (9,774 bytes) | **12 s** — Fast Downward enumerates options |
+  | 6 | GET | `/api/options-m1` | — | `200 {"options":["Option 1: Make a change in http dot system", "Option 2: …"], "raw_options":[…]}` | 2 ms |
+  | 7 | POST | `/api/save-option` | `{"raw_option":"{'has-initial-state-has-n1-function-1-dot-1 http-dot-system'}"}` | `200 {"saved":true}` | 6 ms |
+  | 8 | POST | `/api/continue-m1-analysis` | (empty) | `200 {"success":true}` | **40 s** — solutions + validate + LLM explain + CVE extract |
+  | 9 | GET | `/api/m1-results` | — | `200 "No explanation generated."` (25 bytes) — **broken: same `BUG-LLM-001` root cause** | 5 ms |
+  | 10 | GET | `/api/cves` | — | `200 {"cves":[]}` — **empty because the explanation file the regex parses is the fallback string, not a real LLM output** | 2 ms |
 
-- **Inputs produced:** _
-- **Outputs produced:** _
-- **Pain points observed:** _
-- **Screenshots:** `screenshots/flow3-*.png`
+  Raw trace: `docs/phase-0/api-traces/flow3.txt`.
+
+- **Inputs produced (on disk):**
+  - `Backend/pages/_metric1/data/heuristic_option.txt` — `1` (without) or `2` (with)
+  - `Backend/pages/_metric1/data/pddl_options.txt` — raw planner option sets
+  - `Backend/pages/_metric1/data/pddl_options_normalized.txt` — deterministic English version (NOT LLM-generated; produced by `pddl_option_m1.py`)
+  - `Backend/pages/_metric1/data/llm_generated_options.txt` — LLM-generated English version (would normally be there; **broken by `BUG-LLM-001`** — actual content is `Option N: None\n` per option, but the frontend doesn't read this file so the breakage is invisible)
+  - `Backend/pages/_metric1/data/user_selected_option.txt` — the option the user chose
+  - `Backend/pages/_metric1/data/cves.txt` — extracted CVE list (empty in this run because the explanation file is the fallback string)
+- **Outputs produced (visible to the user):**
+  - The deterministic normalized option list (works).
+  - The "results" panel shows `No explanation generated.` instead of the expected English description of the chosen option's defensive impact (**broken**).
+  - The CVE highlight list is empty (**broken — cascade**).
+- **Pain points observed (Track A — programmatic):**
+  - **`BUG-LLM-001` cascades into Metric1.** `build_llm_for_explanations.py` calls `process_explanation_file`, hits the `IndexError` on the streaming-end chunk, returns None, and the script falls back to writing `"No explanation generated."` to `all_explanations.txt`. The downstream `extract_cves.py` then finds no `CVE-…` patterns in that 25-byte fallback and writes an empty `cves.txt`. The product's Metric1 deliverable is fully degraded today.
+  - **`POST /api/m1-analysis` returns 9.7 KB of subprocess stdout** (full Fast Downward log) including absolute `/Users/rakeshpodder/...` paths and the path of the bundled Python interpreter. **Same info-disclosure pattern as `BUG-API-001`.** Either drop the `stdout` field from the success response (the frontend only checks `success`), or sanitize the paths.
+  - **`GET /api/optimal-plan-json` leaks absolute server paths** in the `domain`/`problem` fields (`/Users/rakeshpodder/Documents/GitHub/iEXAM-Toolset/...`). The frontend doesn't render those fields — they should be returned as filenames or omitted entirely.
+  - **40 s blocking call** for `/api/continue-m1-analysis`. Same lack of progress feedback as Flow 2's plan-build calls. Job-queue + SSE rework needed in v2.
+  - **`POST /api/save-option` returns `{"error":"missing raw_option"}` with HTTP 200** when the body is missing the field. Errors should not be 200. (`Server/main.py:537`)
+  - **`POST /api/m1-analysis` returns a structured 500 detail** (`{"message":..., "returncode":..., "stdout":..., "stderr":..., "cmd":[...]}`) when the subprocess fails — this directly leaks the absolute path of the Python interpreter and the script. Same class as `BUG-API-001`.
+  - **`POST /api/save-heuristic-m1` accepts any string** and silently does nothing if the value is neither "with" nor "without"; no error returned. (`Server/main.py:476-479`)
+  - **`build_metric1_main.py` imports `convert_options_to_natural_language`** and runs it as a side-effect during Step 5, but the frontend ignores the LLM-generated output and uses the deterministic normalizer's output instead. Either delete the unused LLM call (saves time + LLM spend) or wire it through to the UI.
+- **Pain points observed (Track B — UI):** _filled in during Task 14_
+- **Screenshots:** `screenshots/flow3-*.png` (Track B — Task 14)
+- **Track A artifacts:** `docs/phase-0/api-traces/flow3.txt`
 
 ---
 
