@@ -15,7 +15,7 @@
 |---|---|
 | P0 | 1 |
 | P1 | 3 |
-| P2 | 6 |
+| P2 | 9 |
 | P3 | 1 |
 
 ---
@@ -248,6 +248,46 @@
   - `Backend/pages/_metric2/build_metric2_main.py:162-189` — commented-out goal-selection function showing the original intended mapping (`web_for_m2.pddl`, `admin_for_m2.pddl`, `dns_for_m2.pddl`, `ftp_for_m2.pddl`, `mail_for_m2.pddl`, `sql_for_m2.pddl`).
   - `Server/main.py:629-654` — full `/api/save-goal-m2` chain (save → `generate_goal_pddl.py` → `build_metric2_domain_problem.py` → `build_metric2_files.py`); none of these touch the constant in `build_metric2_main.py`.
 - **Suspected root cause:** Hardcode left in during development to reduce iteration time, never wired back to the real selection. Phase 1 fix: restore the mapping function, drive it from `data/goal.txt`, and fail fast with a clear error if the goal is not in the supported set.
+
+### BUG-API-003 — `/api/save-goal` silently coerces missing/None goal to the literal string `"None"` and propagates a CalledProcessError traceback
+
+- **Severity:** P2 (cascade-amplifier; surfaced during Flow 2 R2 by sending the M2 schema to the Plan endpoint, but the same crash will hit any malformed client request, e.g., a typo in goal name).
+- **Flow:** Flow 2 — Plan.
+- **Repro steps:**
+  1. `POST /api/save-goal -H 'Content-Type: application/json' -d '{"goals":["Web Server A"]}'` (note plural `goals`, the M2 schema).
+  2. Observe HTTP 500 with body containing `goal.txt` written, then a Python traceback citing `modify_goal.py`.
+  3. `cat Backend/pages/data/goal.txt` → `None` (the literal four-character string).
+  4. Subsequent `POST /api/build-optimal-plan` then 500s with another traceback because `newNetProblem.pddl` was never created.
+- **Observed:** Three separate failures cascading from one missing schema validation:
+  (a) `body.get("goal")` returns `None`, which `Path.write_text(str(...))` happily writes as `"None"`;
+  (b) the chained subprocess (`modify_goal.py`) raises `ValueError("Goal 'None' not found in NetProblem.pddl")`;
+  (c) `Server/main.py` `subprocess.run(..., check=True)` lets the `CalledProcessError` re-raise into a 500 with the full stderr (absolute paths, function names, internal layout) dumped into the JSON `detail` field — same info-disclosure pattern as `BUG-API-001`.
+- **Expected:** Validate request shape with a Pydantic model (`{ "goal": str }`), reject unknown/missing fields with a 422, and never leak subprocess stderr into the response body.
+- **Evidence:**
+  - `Server/main.py:194-210` — `save_goal` handler does `body.get("goal")` with no schema and no None-guard.
+  - `Backend/pages/_build_plan/modify_goal.py:78-94` — raises `ValueError` when goal not found in PDDL; that exception bubbles up via `subprocess.run(check=True)`.
+  - `docs/phase-0/api-traces/rerun.txt` — Flow 2 R2 trace showing the 500 cascade with the wrong-schema payload, and the immediately-following Flow 2 R2b run showing all-200s when the correct singular `{"goal": "Web Server A"}` payload is used.
+- **Suspected root cause:** Endpoint takes raw `Request` and uses `body.get(...)` everywhere instead of a Pydantic model. Phase 1 fix: introduce `class SaveGoalIn(BaseModel): goal: str` (and analogously `SaveGoalM2In`) and unify the schema across `save-goal` (singular) and `save-goal-m2` (plural array).
+
+---
+
+### BUG-API-004 — `/api/save-option` and `/api/save-option-m2` return HTTP 200 with `{"error": "missing raw_option"}` on bad input
+
+- **Severity:** P2 (200-with-error anti-pattern; clients that branch on HTTP status — like `fetch().ok` — will treat the failure as success and continue downstream calls against unsaved selection state).
+- **Flow:** Flow 3 — Metric1, Flow 4 — Metric2.
+- **Repro steps:**
+  1. `POST /api/save-option -H 'Content-Type: application/json' -d '{"option": 1}'` (using a 1-based index, which is what a naive client would send given the option list returned by `/api/options-m1`).
+  2. Observe HTTP 200 + body `{"error": "missing raw_option"}`. No selection was saved.
+  3. `POST /api/continue-m1-analysis` → returns success but downstream `m1-results` shows `No explanation generated.` because the LLM call ran with stale/empty `user_selected_option.txt`.
+- **Observed:** Two related issues at the same handler:
+  (a) Wrong HTTP status — error responses are 200; only the body distinguishes success from failure.
+  (b) Schema is not what the option list suggests: clients see options labeled `Option 1: …`, `Option 2: …` and intuit they should send the index, but the handler expects the raw PDDL set string (e.g., `{'has-initial-state-has-n1-function-1-dot-1 http-dot-system'}`) under key `raw_option`. There is no validation that `raw_option` is one of the values returned by `/api/options-m1`; an arbitrary string is written verbatim.
+- **Expected:** Reject bad input with 422 (or 400) and a Pydantic model. Either accept the 1-based index (preferred — clients already see indices) and resolve to `raw_option` server-side, or accept the raw string but validate it is a member of the current option list. Never return 200 on error.
+- **Evidence:**
+  - `Server/main.py:531-540` — `save_option` (Metric1).
+  - `Server/main.py:738-748` — `save_option` (Metric2; note: same Python function name redefined, second decorator overwrites the symbol — code smell flagged in `CLEANUP.md`).
+  - `docs/phase-0/api-traces/rerun.txt` — Flow 3 R2 trace showing `{"error":"missing raw_option"}` with HTTP 200.
+- **Suspected root cause:** Quick `Request`-body access during prototyping plus an inconsistent error convention. Phase 1 fix: replace with `class SaveOptionIn(BaseModel): option_index: int` and look up the raw option from disk server-side; raise `HTTPException(422, …)` on out-of-range indices.
 
 ---
 
