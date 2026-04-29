@@ -165,16 +165,52 @@ Each flow is a section below. Sections are filled in during Tasks 8-11.
 
 ## Flow 4 — Metric2 (with / without heuristic)
 
-- **Purpose:** _
+- **Purpose:** Compute Metric2 — a *minimal-cost-increase* defensive change set. Where Metric1 finds the smallest *number* of node-config changes that breaks the optimal attack plan, Metric2 finds changes that force the attacker into a longer / costlier plan (cost goes from `c0` → `c1`, with `c1 ≥ c0 + α`). Output: a CSV of candidate solutions, an LLM English explanation comparing initial-vs-final plan costs, and the new (longer) attacker plan.
 - **Entry point URL:** `/metric2`
-- **Prerequisites:** _
-- **User steps:** _
-- **API call sequence:**
+- **Prerequisites:** Flow 1 + Flow 2 must have completed: `Backend/pages/data/goal.txt`, `Backend/pages/_build_plan/results/optimal_plan.{txt,json}`, and the PDDL files in `Backend/pddl/` must exist.
+- **User steps (per `Frontend/src/pages/Metric2.js`):**
+  1. Open `/metric2`. Page calls `GET /api/goal-txt` and `GET /api/optimal-plan-json` to display the goal and cost. User confirms "Yes" to proceed.
+  2. `InitialGoalSelection` renders an initial-goal-subset picker (which goal node should be the *starting* attack target). User picks one → `POST /api/save-goal-m2`. **The picked goal is then silently overridden — see `BUG-CODE-004` below.**
+  3. Heuristic toggle → `POST /api/save-heuristic-m2`.
+  4. Click "Start M2 Analysis" → `POST /api/m2-analysis`.
+  5. `Options` polls `GET /api/options-m2`, user picks one → `POST /api/save-option-m2`.
+  6. Click "Show New Path" → `POST /api/continue-m2-analysis` (handler is misnamed `continue_m1_analysis` — see `BUG-CODE-001`).
+  7. Frontend reads `GET /api/m2-results` for the explanation, `GET /api/m2-final-plan` for the new plan, and `GET /api/metric2-plan-graph-data/{filename}` for the graph overlay.
+- **API call sequence (measured 2026-04-28, server warm, "without heuristic"):**
 
   | # | Method | Endpoint | Request body | Response | Latency |
   |---|---|---|---|---|---|
+  | 1 | GET | `/api/goal-txt` | — | `200 "Web Server A"` | 14 ms |
+  | 2 | GET | `/api/optimal-plan-json` | — | `200 {"domain":"/Users/.../NetDomain.pddl","problem":"...","plan":[…],"cost":2}` — **leaks absolute server paths** (same as Flow 3) | 2 ms |
+  | 3 | POST | `/api/save-goal-m2` | `{"goals":["Web Server A"]}` | `200 {"saved":true,"goals":["Web Server A"]}` | 71 ms |
+  | 4 | POST | `/api/save-heuristic-m2` | `{"choice":"without"}` | `200 {"saved":true}` | 1 ms |
+  | 5 | POST | `/api/m2-analysis` | (empty) | **never returned in 8 min wall time. Steps 6–11 were not reachable.** Underlying `build_metric2_main.py` is still running and produced only `metric2_output/plans/{initial_plan,raw_initial_plan}.txt`; no `pddl_options.txt` (the input the next step needs). On a prior run, the same script was left running for **18+ hours** before being killed. See `BUG-PLANNER-001` and `BUG-API-002`. | timeout |
+  | 6 | GET | `/api/options-m2` | — | _not measurable — Step 5 never produced inputs_ |
+  | 7 | POST | `/api/save-option-m2` | `{"raw_option":"…"}` | _not measurable_ |
+  | 8 | POST | `/api/continue-m2-analysis` | (empty) | _not measurable. Handler is misnamed `continue_m1_analysis` (`BUG-CODE-001`)._ |
+  | 9 | GET | `/api/m2-results` | — | _not measurable. Same `BUG-LLM-001` cascade expected: `build_llm_for_explanations.py` calls `process_explanation_file`, hits `IndexError`, returns `None`._ |
+  | 10 | GET | `/api/m2-final-plan` | — | _not measurable._ |
+  | 11 | GET | `/api/metric2-plan-graph-data/node-data.json` | — | _not measurable._ |
 
-- **Inputs produced:** _
-- **Outputs produced:** _
-- **Pain points observed:** _
-- **Screenshots:** `screenshots/flow4-*.png`
+  Raw trace: `docs/phase-0/api-traces/flow4.txt`.
+
+- **Inputs produced (on disk, partial because Step 5 hangs):**
+  - `Backend/pages/_metric2/data/goal.txt` — `Web Server A` (saved, but ignored — see `BUG-CODE-004`).
+  - `Backend/pages/_metric2/data/goal-pddl.txt` — generated PDDL goal block (saved, also ignored).
+  - `Backend/pages/_metric2/data/heuristic_option.txt` — `1` (without).
+  - `Backend/pages/_metric2/metric2_output/plans/initial_plan.txt` and `raw_initial_plan.txt` — produced.
+  - `Backend/pages/_metric2/data/pddl_options.txt`, `pddl_options_normalized.txt`, `metric2_output/results/results_m2_network_no_heuristic.csv` — **never produced** in Track A runs.
+- **Outputs produced (visible to the user):** none from a clean run. The product's Metric2 deliverable does not complete.
+- **Pain points observed (Track A — programmatic):**
+  - **`/api/m2-analysis` does not complete (`BUG-PLANNER-001`).** `build_metric2_main.py` enters `Metric2_Network_No_Heuristic.run()` → `Problem.MeSearch()` → `astarSearch()`, which calls `Problem.orig_isGoal()` per state (`Problem.py:151`), which calls `get_k_plan_list()` → `plan_topk.sh` → `forbiditerative/plan.py`. ForbidIterative crashes ("Could not interpret the argument of `--search` as a search algorithm" — surfaced in `Logs/log.txt` at `2026-04-28 20:58:05`), `plan_list_for_this_node` is empty, `optimality_flag = False`, A* moves to the next state, and the cycle repeats. Bail condition is `len(self.solutions) == 5` (`Problem.py:179`) — solutions never increment because every ForbidIterative call fails, so the search is effectively unbounded and eats the entire reachable state space.
+  - **No subprocess timeout in `/api/m2-analysis` (`BUG-API-002`).** When the curl client gave up at 10 min, the `build_metric2_main.py` Python process kept running. The CPU time accumulated to 23 min over **18 hours** of wall time before manual `pkill -9` — held a server worker the whole time and silently consumed planning compute.
+  - **User's selected goal is silently ignored (`BUG-CODE-004`).** `build_metric2_main.py:254` hardcodes `selected_goal = 'admin_for_m2.pddl'` regardless of whatever was just saved by `/api/save-goal-m2`. The whole `save-goal-m2` → `generate_goal_pddl.py` → `build_metric2_domain_problem.py` chain is dead code from the script's perspective.
+  - **Handler name collision (`BUG-CODE-001`).** `Server/main.py:752` defines a function called `continue_m1_analysis` that handles `/api/continue-m2-analysis`. Five other handler-name reuses follow the same template (see `CLEANUP.md` "Duplicate handler-name groups").
+  - **`build_metric2_main.py` invokes a non-existent `clean-result.py` (`BUG-CODE-003`).** Output is captured and the return code is discarded, so the no-op is invisible.
+  - **Same path leaks as Flow 3.** `/api/optimal-plan-json` returns absolute server paths in `domain`/`problem` fields. `/api/m2-analysis`'s success body would return `{"success": true, "stdout": <full subprocess output>}` (line 727) — same info-disclosure pattern as `/api/m1-analysis`. The 500 path on m2-analysis returns a structured detail with `stdout`, `stderr`, and the full `cmd` array including the absolute path of the Python interpreter.
+  - **`POST /api/save-option-m2` returns `{"error":"missing raw_option"}` with HTTP 200** when the field is missing (`Server/main.py:739-748`). Same anti-pattern as Flow 3's `/api/save-option`.
+  - **`BUG-LLM-001` cascade applies here too.** Once Steps 5–8 are unblocked, `build_llm_for_explanations.py` will hit the same streaming-loop `IndexError` and `all_explanations.txt` will end up either empty or as the prompt template. The `Backend/pages/_metric2/metric2_output/results/explanations/all_explanations.txt` file from a prior successful (pre-bug) run still on disk contains a real LLM-written paragraph, confirming that the wiring is otherwise correct.
+  - **`/api/m2-final-plan` falls back to `initial_plan.txt` when `final_plan.txt` is missing.** Useful, but with no signal in the response indicating *which* file was returned, the frontend can show "the new plan" when in reality nothing changed. Should at least return a header or a JSON envelope.
+- **Pain points observed (Track B — UI):** _filled in during Task 14_
+- **Screenshots:** `screenshots/flow4-*.png` (Track B — Task 14)
+- **Track A artifacts:** `docs/phase-0/api-traces/flow4.txt`

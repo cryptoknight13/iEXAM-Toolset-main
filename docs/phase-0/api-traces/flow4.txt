@@ -1,0 +1,36 @@
+=== FLOW 4 — Metric2 walkthrough ===
+started: 2026-04-28 02:41:56 MDT
+
+--- Step 1: GET /api/goal-txt (preflight — what goal did Plan flow leave?)
+Web Server A
+HTTP 200 | 0.013585s | 12B
+curl -sS -w "\nHTTP %{http_code} | %{time_total}s | %{size_download}B\n"   0.01s user 0.01s system 33% cpu 0.047 total
+
+--- Step 2: GET /api/optimal-plan-json (Metric2.js mounts and reads cost)
+{"domain":"/Users/rakeshpodder/Documents/GitHub/iEXAM-Toolset/Backend/pages/_build_plan/../../pddl/NetDomain.pddl","problem":"/Users/rakeshpodder/Documents/GitHub/iEXAM-Toolset/Backend/pages/_build_plan/../../pddl/newNetProblem.pddl","plan":["(attacker-has-access-to-web-server-a web-server-a attacker1)","(attacker-exploit-cve-2015-1635-to-compromise-web-server-a web-server-a attacker1 windows-7-spi-or-windows-server-2008-r2-spi-or-windows-8-or-windows-8-dot-1-or-windows-server-2012-gold-or-windows-server-2012-r2 http-requests http-dot-system)"],"cost":2}
+HTTP 200 | 0.001739s | 560B
+curl -sS -w "\nHTTP %{http_code} | %{time_total}s | %{size_download}B\n"   0.01s user 0.00s system 71% cpu 0.015 total
+
+--- Step 3: POST /api/save-goal-m2 (InitialGoalSelection.js — user picks initial goal subset)
+    Payload: {"goals":["Web Server A"]}
+{"saved":true,"goals":["Web Server A"]}
+HTTP 200 | 0.070821s | 39B
+curl -sS -X POST http://127.0.0.1:8000/api/save-goal-m2 -H  -d  -w   0.01s user 0.01s system 13% cpu 0.103 total
+
+--- Step 4: POST /api/save-heuristic-m2 (no heuristic = '1')
+    Payload: {"choice":"without"}
+{"saved":true}
+HTTP 200 | 0.001081s | 14B
+curl -sS -X POST http://127.0.0.1:8000/api/save-heuristic-m2 -H  -d  -w   0.01s user 0.00s system 75% cpu 0.012 total
+
+--- Step 5: POST /api/m2-analysis (build_metric2_main.py + pddl_option_m2.py + generate_initial_plan_to_data.py)
+curl: (28) Operation timed out after 600003 milliseconds with 0 bytes received
+
+HTTP 000 | 600.003409s | 0B
+curl -sS -X POST http://127.0.0.1:8000/api/m2-analysis -w  -m 600  0.01s user 0.02s system 0% cpu 10:00.05 total
+
+--- Step 5 (RETRY 1): POST /api/m2-analysis (max 8 min wall, poll pddl_options.txt every 30s)
+[meta] killed prior 18h-hung run; this retry caps at 480s.
+curl: (28) Operation timed out after 480005 milliseconds with 0 bytes received
+
+HTTP 000 | 480.005443s | 0B

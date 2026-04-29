@@ -14,8 +14,8 @@
 | Severity | Count |
 |---|---|
 | P0 | 1 |
-| P1 | 2 |
-| P2 | 4 |
+| P1 | 3 |
+| P2 | 6 |
 | P3 | 1 |
 
 ---
@@ -183,6 +183,71 @@
 - **Expected:** No 404 on static assets. Either remove the dead link or add a real `public/styles.css`.
 - **Evidence:** `Frontend/public/index.html:7` has `<link rel="stylesheet" href="/styles.css" />` that survives the CRA build (see `Frontend/build/index.html`). CRA only bundles `src/styles.css` into the hashed `/static/css/main.*.css`, so the root-level `styles.css` is never emitted.
 - **Suspected root cause:** Leftover `<link>` tag in `Frontend/public/index.html` from an earlier build system. Safe to delete in Phase 1.
+
+---
+
+### BUG-PLANNER-001 — `/api/m2-analysis` never completes; ForbidIterative `--search` parsing fails and is retried forever
+
+- **Severity:** P1 (the entire Metric2 product flow does not produce its primary deliverable. From a single-user-local perspective this is one of the two "feature is broken" bugs alongside `BUG-LLM-001`.)
+- **Flow:** Flow 4 — Metric2.
+- **Repro steps:**
+  1. After completing Flow 1 + Flow 2 (so `optimal_plan.txt` exists), `POST /api/save-goal-m2 {"goals":["Web Server A"]}` and `POST /api/save-heuristic-m2 {"choice":"without"}`.
+  2. `curl -m 480 -X POST http://127.0.0.1:8000/api/m2-analysis`.
+  3. Observe curl times out at 8 min. `ls Backend/pages/_metric2/data/pddl_options.txt` → does not exist. `tail Logs/log.txt` → `ERROR - Metric 2 analysis failed. Error: Could not interpret the argument of --search as a search algorithm.`
+- **Observed:** `build_metric2_main.py` enters `Metric2_Network_No_Heuristic.run()` → `Problem.MeSearch()` → `astarSearch()` → `Problem.orig_isGoal()` per state, which calls `get_k_plan_list()` → `forbiditerative/plan_topk.sh`. ForbidIterative invokes Fast Downward with a `--search "forbid_iterative(...)"` expression that the bundled FD binary fails to parse (literal stderr: `Could not interpret the argument of --search as a search algorithm. Usage error occurred.`). On parse failure `plan_list_for_this_node` is empty (`Problem.py:163`), `optimality_flag = False`, A* moves to the next state, and the cycle repeats. The bail condition `len(self.solutions) == 5` (`Problem.py:179`) never triggers because no solutions ever accumulate, so the search runs unbounded over the network's reachable state space.
+- **Expected:** Either (a) ForbidIterative successfully returns top-K plans, or (b) the failure short-circuits the analysis and surfaces a clear error to the user instead of retrying forever.
+- **Evidence:**
+  - `Logs/log.txt:2026-04-28 20:58:05` (and earlier dates) — `ERROR - Metric 2 analysis failed. Error: Could not interpret the argument of --search as a search algorithm.`
+  - `docs/phase-0/api-traces/flow4.txt` — two consecutive `/api/m2-analysis` invocations with no body returned in 10 min and 8 min respectively.
+  - On Track A, the longest-running invocation accumulated 23 min of CPU time over **18 hours** of wall time before being killed (`pkill -9 -f build_metric2_main.py`).
+  - `Backend/pages/_metric2/Metric2/no_heuristic/src/Problem.py:127-181` (search loop), `:340-370` (plan_topk.sh wrapper).
+  - `Backend/forbiditerative/forbiditerative/planner_call.py:63-260` — every code path passes a `--search "forbid_iterative(...)"` expression that includes parameters such as `reformulate = FORBID_MULTIPLE_PLAN_MULTISETS`, `extend_plans_with_symmetry=sym`, etc.
+- **Suspected root cause:** Disagreement between the parameters the wrapper builds and the parameters the bundled FD binary supports. The bundled FD `Backend/forbiditerative/builds/release/bin/downward --help` does list a `forbid_iterative` algorithm, but the parameter set may have drifted since the wrapper was last compatible. Phase 1 needs to (a) reproduce the failure with `set -x` in `plan_topk.sh` to capture the exact command line that fails, (b) compare against the binary's `--help` output for `forbid_iterative`, and (c) either rebuild the binary from sources matching the wrapper's expectations or fix the wrapper. There is also a possibility that this is shell-quoting drift (`os.system` in `Problem.py:358` runs the command through `/bin/sh -c`, which can mangle parens in the `--search` argument when MeSearch builds it internally).
+- **Phase 1 fix:** First reproduce the exact failing argv. If it's a parameter mismatch, patch `planner_call.py` to use the supported subset. If it's quoting, switch from `os.system` to `subprocess.run([list, of, args])`. Then add a `subprocess.run(..., timeout=N)` cap on `/api/m2-analysis` (`BUG-API-002`) so a future regression cannot run for 18 hours.
+
+---
+
+### BUG-API-002 — `/api/m2-analysis` and other long-running routes have no subprocess timeout
+
+- **Severity:** P2 (no data corruption, but a hung subprocess holds a server worker, blocks Metric2, and silently consumes CPU. Effectively a denial-of-service-on-self when paired with `BUG-PLANNER-001`.)
+- **Flow:** Flow 4 — Metric2 (`/api/m2-analysis`). Same pattern in Flow 2 (`/api/build-optimal-plan`, `/api/build-topk-plan`) and Flow 3 (`/api/m1-analysis`, `/api/continue-m1-analysis`).
+- **Repro steps:**
+  1. Trigger `/api/m2-analysis` with inputs that exercise `BUG-PLANNER-001`.
+  2. After the curl client times out, `ps -ef | grep build_metric2_main` — the script is still running.
+  3. Observe the build_metric2_main process accumulates CPU time indefinitely; on Track A the process ran for 18 hours.
+- **Observed:** `Server/main.py:677-697` calls `subprocess.run(cmd, capture_output=True, text=True, cwd=..., check=True)` with no `timeout=` argument. When the FastAPI worker returns a 500 (or even when the upstream HTTP client disconnects), `subprocess.run` does not propagate that — the child subprocess keeps running. The same call style appears in at least these other routes:
+  - `/api/build-optimal-plan` (`Server/main.py:266-276`)
+  - `/api/build-topk-plan` (`Server/main.py:289-330`)
+  - `/api/m1-analysis` (`Server/main.py:484-516`)
+  - `/api/continue-m1-analysis` (`Server/main.py:543-580`)
+  - `/api/save-goal-m2` (`Server/main.py:632-654`)
+  - `/api/m2-analysis` (`Server/main.py:677-725`)
+  - `/api/continue-m2-analysis` (`Server/main.py:751-788`)
+- **Expected:** Long-running subprocesses must have a wall-time cap consistent with the v2 SLOs. If the subprocess exceeds the cap, kill it cleanly and return a 504 (or a `TIMEOUT` error code in the v2 envelope).
+- **Evidence:**
+  - `docs/phase-0/api-traces/flow4.txt` — two `m2-analysis` invocations exceed 8 min with no progress.
+  - `ps` snapshots showing `build_metric2_main.py` PID 67542 with `ETIME=18:10:45` (≈18 h) and `TIME=23:00.25` (CPU minutes).
+- **Suspected root cause:** Pattern was copied across all subprocess routes; nobody set a cap because every endpoint "usually returned in time".
+- **Phase 1 fix:** Centralise the subprocess wrapper (e.g. a `run_planner(cmd, *, timeout)` helper) and require an explicit timeout per call site, defaulting to a sane wall cap (Phase 1 plan: 120 s for fast endpoints, 600 s for planner endpoints). On `TimeoutExpired`, log the killed PID and return the v2 `TIMEOUT` error envelope.
+
+---
+
+### BUG-CODE-004 — `_metric2/build_metric2_main.py` ignores the user's saved goal and always uses `admin_for_m2.pddl`
+
+- **Severity:** P2 (the `/api/save-goal-m2` flow is dead code; whatever the user clicks in `InitialGoalSelection.js`, Metric2 always plans for the same hardcoded admin-server initial goal. Combined with `BUG-PLANNER-001` it never reaches a user-visible state today, but as soon as that's fixed, this is the next user-visible bug.)
+- **Flow:** Flow 4 — Metric2.
+- **Repro steps:**
+  1. `POST /api/save-goal-m2 {"goals":["Web Server A"]}` (or any other goal subset).
+  2. `cat Backend/pages/_metric2/data/goal.txt` → `Web Server A` (saved).
+  3. `cat Backend/pages/_metric2/data/goal-pddl.txt` → PDDL goal block matching Web Server A (generated by `generate_goal_pddl.py`).
+  4. `grep -n "selected_goal" Backend/pages/_metric2/build_metric2_main.py` → line 254: `selected_goal = 'admin_for_m2.pddl'`. The variable is later used to pick the per-goal PDDL initial-state file from `metric2_domain/initial_goals/`, completely ignoring the contents of `data/goal.txt` and `data/goal-pddl.txt`.
+- **Observed:** Three different on-disk files describe the goal (the user-saved one, the generated PDDL fragment, and a hardcoded constant). Only the third is read by the analysis pipeline; the other two are written by `/api/save-goal-m2` for nothing.
+- **Expected:** `build_metric2_main.py` should read `data/goal.txt` (or `data/goal-pddl.txt`) and pick the corresponding initial-goal PDDL file. The mapping table that exists in commented-out form at `build_metric2_main.py:162-189` (`goal_selection_mapping_M2`) is a strong hint of the original intent.
+- **Evidence:**
+  - `Backend/pages/_metric2/build_metric2_main.py:254` — hardcoded constant.
+  - `Backend/pages/_metric2/build_metric2_main.py:162-189` — commented-out goal-selection function showing the original intended mapping (`web_for_m2.pddl`, `admin_for_m2.pddl`, `dns_for_m2.pddl`, `ftp_for_m2.pddl`, `mail_for_m2.pddl`, `sql_for_m2.pddl`).
+  - `Server/main.py:629-654` — full `/api/save-goal-m2` chain (save → `generate_goal_pddl.py` → `build_metric2_domain_problem.py` → `build_metric2_files.py`); none of these touch the constant in `build_metric2_main.py`.
+- **Suspected root cause:** Hardcode left in during development to reduce iteration time, never wired back to the real selection. Phase 1 fix: restore the mapping function, drive it from `data/goal.txt`, and fail fast with a clear error if the goal is not in the supported set.
 
 ---
 
