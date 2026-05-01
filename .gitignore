@@ -41,3 +41,9 @@ Backend/pages/_metric2/metric2_output/**
 
 # graphify
 graphify-out/
+
+# new stack
+web/node_modules/
+web/dist/
+web/.vite/
+.pytest_cache/
