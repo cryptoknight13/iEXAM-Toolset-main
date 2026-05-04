@@ -1,6 +1,6 @@
 # web/
 
-New iEXAM frontend. Vite + React 18 + TypeScript + Tailwind CSS + shadcn/ui.
+New iEXAM frontend. Vite + React 19 + TypeScript + Tailwind CSS + shadcn/ui.
 
 ## Layout
 

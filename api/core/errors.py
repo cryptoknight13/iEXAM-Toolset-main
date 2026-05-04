@@ -1,14 +1,17 @@
-"""Typed exceptions and a global FastAPI exception handler.
+"""Typed exceptions and global FastAPI exception handlers.
 
 All error responses share the shape: {"error": {"code", "message", "details"}}
 and use non-2xx HTTP statuses (closes Phase 0 BUG-API-004).
 """
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+
+from api.core.config import SERVICE_NAME
 
 
 class ApiException(Exception):
@@ -23,7 +26,11 @@ class ApiException(Exception):
         self.details = details
 
 
-class ValidationError(ApiException):
+class InputValidationError(ApiException):
+    """Request payload failed validation. Renamed from `ValidationError` to avoid
+    a name collision with `pydantic.ValidationError`.
+    """
+
     status_code = 422
     code = "validation_error"
 
@@ -33,18 +40,39 @@ class NotFoundError(ApiException):
     code = "not_found"
 
 
+def _error_body(code: str, message: str, details: Any | None = None) -> dict[str, Any]:
+    return {"error": {"code": code, "message": message, "details": details}}
+
+
 def install_exception_handlers(app: FastAPI) -> None:
-    """Register the global handler so every error response uses one shape."""
+    """Register handlers so every error response uses one shape.
+
+    Two handlers are registered:
+      * `ApiException` — for explicitly raised, typed errors.
+      * `Exception` — catch-all for anything that escapes a route handler, so
+        the frontend's `ApiError` parser never sees FastAPI's default
+        `{"detail": "..."}` shape.
+    """
+    logger = logging.getLogger(SERVICE_NAME)
 
     @app.exception_handler(ApiException)
     async def handle_api_exc(_: Request, exc: ApiException) -> JSONResponse:
         return JSONResponse(
             status_code=exc.status_code,
-            content={
-                "error": {
-                    "code": exc.code,
-                    "message": exc.message,
-                    "details": exc.details,
-                }
-            },
+            content=_error_body(exc.code, exc.message, exc.details),
+        )
+
+    @app.exception_handler(Exception)
+    async def handle_unhandled(request: Request, exc: Exception) -> JSONResponse:
+        logger.exception(
+            "Unhandled exception on %s %s", request.method, request.url.path,
+            exc_info=exc,
+        )
+        return JSONResponse(
+            status_code=500,
+            content=_error_body(
+                "internal_error",
+                "An unexpected error occurred.",
+                None,
+            ),
         )
