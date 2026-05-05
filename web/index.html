@@ -11,6 +11,20 @@
     rel="stylesheet"
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
   />
+  <script>
+    // Apply theme class before React mounts to avoid a light-mode flash
+    // when the user's stored preference is dark. Mirrors readInitialTheme()
+    // in src/app/ThemeProvider.tsx.
+    (function () {
+      try {
+        var saved = window.localStorage.getItem("iexam.theme");
+        var theme = saved === "light" || saved === "dark" ? saved : "dark";
+        if (theme === "dark") document.documentElement.classList.add("dark");
+      } catch (_) {
+        document.documentElement.classList.add("dark");
+      }
+    })();
+  </script>
 </head>
   <body>
     <div id="root"></div>
