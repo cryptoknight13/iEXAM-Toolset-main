@@ -90,14 +90,14 @@ End state: User picks "New Network Data" on the Start page, drops 4 JSON files, 
 **Files:**
 - Create: `api/schemas/__init__.py`, `api/schemas/acg/__init__.py`, `api/schemas/acg/start.py`
 
-- [ ] **Step 1: Create empty package files**
+- [x] **Step 1: Create empty package files**
 
 ```bash
 cd /Users/rakeshpodder/Documents/GitHub/iEXAM-Toolset
 touch api/schemas/__init__.py api/schemas/acg/__init__.py
 ```
 
-- [ ] **Step 2: Create `api/schemas/acg/start.py`**
+- [x] **Step 2: Create `api/schemas/acg/start.py`**
 
 ```python
 """Pydantic schemas for the ACG Start-page flow.
@@ -225,7 +225,7 @@ class UploadResponse(BaseModel):
     dataset: DatasetStatus
 ```
 
-- [ ] **Step 3: Sanity-import**
+- [x] **Step 3: Sanity-import**
 
 ```bash
 source .iEXAM/bin/activate
@@ -236,7 +236,7 @@ python -c "from api.schemas.acg.start import (
 ```
 Expected: `ok`
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add api/schemas
