@@ -1402,7 +1402,7 @@ git commit -m "feat(web/acg): TanStack Query hooks for upload, dataset, reset"
 **Files:**
 - Create: `web/src/modes/acg/components/start/FileSlot.tsx`
 
-- [ ] **Step 1: Create the component**
+- [x] **Step 1: Create the component**
 
 ```tsx
 import { useRef, useState } from "react";
@@ -1614,7 +1614,7 @@ function extractServerMessage(err: unknown): string {
 }
 ```
 
-- [ ] **Step 2: Commit**
+- [x] **Step 2: Commit**
 
 ```bash
 git add web/
