@@ -1317,7 +1317,7 @@ git commit -m "feat(web/acg): Zod schemas for the 4 upload slots (mirror Pydanti
 **Files:**
 - Create: `web/src/modes/acg/lib/api.ts`
 
-- [ ] **Step 1: Create the file**
+- [x] **Step 1: Create the file**
 
 ```ts
 /**
@@ -1388,7 +1388,7 @@ export function useResetDataset() {
 }
 ```
 
-- [ ] **Step 2: Commit**
+- [x] **Step 2: Commit**
 
 ```bash
 git add web/
