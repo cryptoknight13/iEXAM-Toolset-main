@@ -1172,14 +1172,14 @@ git commit -m "feat(web): add TanStack Query (QueryClientProvider + devtools)"
 **Files:**
 - Create: `web/src/modes/acg/lib/schemas.ts`
 
-- [ ] **Step 1: Install Zod**
+- [x] **Step 1: Install Zod**
 
 ```bash
 cd web
 npm install zod
 ```
 
-- [ ] **Step 2: Create `web/src/modes/acg/lib/schemas.ts`**
+- [x] **Step 2: Create `web/src/modes/acg/lib/schemas.ts`**
 
 ```ts
 /**
@@ -1302,7 +1302,7 @@ export function validateSlotPayload(slot: SlotName, payload: unknown): Validatio
 }
 ```
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 cd ..

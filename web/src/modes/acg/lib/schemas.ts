@@ -1,0 +1,118 @@
+/**
+ * ACG Start-page schemas (frontend mirror of api/schemas/acg/start.py).
+ *
+ * Used for instant-feedback validation on file drop; the backend re-validates
+ * on `POST /api/acg/upload/{slot}` (defense in depth). Keep these in lock-step
+ * with the Pydantic models — a future codegen step (pydantic2ts) is tracked
+ * but not yet wired up.
+ */
+import { z } from "zod";
+
+export const SLOT_NAMES = ["nodes", "edges", "cves", "cve_in_node"] as const;
+export type SlotName = (typeof SLOT_NAMES)[number];
+
+export const SLOT_LABEL: Record<SlotName, string> = {
+  nodes: "Network Nodes",
+  edges: "Connectivity Edges",
+  cves: "CVE Data",
+  cve_in_node: "CVE-in-Node Mapping",
+};
+
+export const CANONICAL_FILENAME: Record<SlotName, string> = {
+  nodes: "node-data.json",
+  edges: "connectivity-edge.json",
+  cves: "cve-data.json",
+  cve_in_node: "cve-in-node.json",
+};
+
+const nodeRecord = z
+  .object({
+    name: z.string(),
+    IP: z.string(),
+    location: z.string(),
+    internet: z.string(),
+    label: z.string(),
+    port: z.string().optional(),
+    protocol: z.string().optional(),
+  })
+  .passthrough();
+
+const cveRecord = z
+  .object({
+    "cve-id": z.string(),
+    cvss_score: z.number(),
+  })
+  .passthrough();
+
+const edgeTuple = z.tuple([z.string(), z.string()]);
+
+const nodesFile = z.record(z.string(), nodeRecord);
+const edgesFile = z.record(z.string(), edgeTuple);
+const cvesFile = z.record(z.string(), cveRecord);
+const cveInNodeFile = z.record(z.string(), z.array(z.string()));
+
+export const SLOT_SCHEMA: Record<SlotName, z.ZodType<unknown>> = {
+  nodes: nodesFile,
+  edges: edgesFile,
+  cves: cvesFile,
+  cve_in_node: cveInNodeFile,
+};
+
+export interface SlotStats {
+  count: number;
+  saved_as: string;
+}
+
+export interface SlotState {
+  filled: boolean;
+  stats: SlotStats | null;
+}
+
+export interface ConsistencyIssue {
+  severity: "error" | "warning";
+  code: string;
+  message: string;
+  details?: Record<string, unknown> | null;
+}
+
+export interface ConsistencyResult {
+  ok: boolean;
+  issues: ConsistencyIssue[];
+}
+
+export interface DatasetStatus {
+  slots: Record<SlotName, SlotState>;
+  consistency: ConsistencyResult | null;
+  pddl_ready: boolean;
+}
+
+export interface UploadResponse {
+  ok: boolean;
+  slot: SlotName;
+  saved_as: string;
+  stats: SlotStats;
+  dataset: DatasetStatus;
+}
+
+export interface ValidationOutcome {
+  ok: boolean;
+  /** Human-friendly summary; empty when ok=true. */
+  message?: string;
+  /** Element count if validation succeeded. */
+  count?: number;
+}
+
+/** Run client-side validation. Returns a UI-friendly outcome (no exceptions). */
+export function validateSlotPayload(slot: SlotName, payload: unknown): ValidationOutcome {
+  const result = SLOT_SCHEMA[slot].safeParse(payload);
+  if (result.success) {
+    const value = result.data as Record<string, unknown>;
+    return { ok: true, count: Object.keys(value).length };
+  }
+  const first = result.error.issues[0];
+  const path = first.path.length > 0 ? ` at ${first.path.join(".")}` : "";
+  return {
+    ok: false,
+    message: `${first.message}${path}`,
+  };
+}
