@@ -1628,7 +1628,7 @@ git commit -m "feat(web/acg): FileSlot component (validate + upload one slot)"
 **Files:**
 - Create: `web/src/modes/acg/components/start/ConsistencyResult.tsx`
 
-- [ ] **Step 1: Create**
+- [x] **Step 1: Create**
 
 ```tsx
 import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
@@ -1723,7 +1723,7 @@ export function ConsistencyResult({ result }: Props) {
 }
 ```
 
-- [ ] **Step 2: Commit**
+- [x] **Step 2: Commit**
 
 ```bash
 git add web/
