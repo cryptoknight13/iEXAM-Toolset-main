@@ -250,13 +250,13 @@ git commit -m "feat(api/acg): Pydantic schemas for upload, dataset status, consi
 **Files:**
 - Create: `api/services/__init__.py`, `api/services/acg/__init__.py`, `api/services/acg/dataset_service.py`
 
-- [ ] **Step 1: Create empty package files**
+- [x] **Step 1: Create empty package files**
 
 ```bash
 touch api/services/__init__.py api/services/acg/__init__.py
 ```
 
-- [ ] **Step 2: Create `api/services/acg/dataset_service.py`**
+- [x] **Step 2: Create `api/services/acg/dataset_service.py`**
 
 ```python
 """Dataset I/O for ACG: validate uploaded JSON, save under canonical names,
@@ -413,7 +413,7 @@ def require_slot(slot: SlotName) -> dict[str, Any]:
     return payload
 ```
 
-- [ ] **Step 3: Sanity-import**
+- [x] **Step 3: Sanity-import**
 
 ```bash
 python -c "from api.services.acg.dataset_service import (
@@ -423,7 +423,7 @@ python -c "from api.services.acg.dataset_service import (
 ```
 Expected: `ok`
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add api/services
@@ -437,7 +437,7 @@ git commit -m "feat(api/acg): dataset_service with canonical-name + atomic write
 **Files:**
 - Create: `api/services/acg/consistency_service.py`
 
-- [ ] **Step 1: Create the file**
+- [x] **Step 1: Create the file**
 
 ```python
 """Cross-file consistency checks for the ACG dataset.
@@ -572,13 +572,13 @@ def _nodes_without_cves(
     )]
 ```
 
-- [ ] **Step 2: Sanity-import**
+- [x] **Step 2: Sanity-import**
 
 ```bash
 python -c "from api.services.acg.consistency_service import check_consistency; print('ok')"
 ```
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add api/services/acg/consistency_service.py
@@ -594,20 +594,20 @@ git commit -m "feat(api/acg): consistency_service for cross-file integrity check
 - Modify: `api/main.py`
 - Install: `python-multipart`
 
-- [ ] **Step 1: Install python-multipart**
+- [x] **Step 1: Install python-multipart**
 
 ```bash
 source .iEXAM/bin/activate
 pip install python-multipart
 ```
 
-- [ ] **Step 2: Create empty package init**
+- [x] **Step 2: Create empty package init**
 
 ```bash
 touch api/routes/acg/__init__.py
 ```
 
-- [ ] **Step 3: Create `api/routes/acg/start.py`**
+- [x] **Step 3: Create `api/routes/acg/start.py`**
 
 ```python
 """ACG Start-page routes: upload, dataset status, reset, examples (slice 5)."""
@@ -686,7 +686,7 @@ def reset_dataset() -> DatasetStatus:
     return dataset_service.dataset_status(consistency=None)
 ```
 
-- [ ] **Step 4: Mount the new router in `api/main.py`**
+- [x] **Step 4: Mount the new router in `api/main.py`**
 
 Replace the `from api.routes import health` line and the `app.include_router(health.router)` line with:
 
@@ -704,7 +704,7 @@ app.include_router(acg_start.router)
 
 (Read `api/main.py` first to confirm exact context, then make the change.)
 
-- [ ] **Step 5: Smoke-test**
+- [x] **Step 5: Smoke-test**
 
 ```bash
 python -m uvicorn api.main:app --host 127.0.0.1 --port 8000 &
@@ -727,14 +727,14 @@ Expected JSON shape:
 ```
 (Or `pddl_ready: true` if legacy PDDL files happen to be present — that's fine for now.)
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add api/routes api/main.py
 git commit -m "feat(api/acg): /upload/{slot}, /dataset, /dataset/reset routes"
 ```
 
-- [ ] **Step 7: Pin python-multipart in requirements.txt**
+- [x] **Step 7: Pin python-multipart in requirements.txt**
 
 Append to `requirements.txt`:
 
@@ -754,13 +754,13 @@ git commit -m "chore(api): pin python-multipart for FastAPI file uploads"
 **Files:**
 - Create: `api/tests/acg/__init__.py`, `api/tests/acg/conftest.py`, `api/tests/acg/test_dataset_service.py`, `api/tests/acg/test_consistency_service.py`, `api/tests/acg/test_start_routes.py`
 
-- [ ] **Step 1: Create empty package init**
+- [x] **Step 1: Create empty package init**
 
 ```bash
 touch api/tests/acg/__init__.py
 ```
 
-- [ ] **Step 2: Create `api/tests/acg/conftest.py`** (shared fixtures + per-test data dir isolation)
+- [x] **Step 2: Create `api/tests/acg/conftest.py`** (shared fixtures + per-test data dir isolation)
 
 ```python
 """Fixtures for ACG tests.
@@ -824,7 +824,7 @@ def sample_cve_in_node() -> dict:
     return {"n1": ["CVE-2015-1635"]}
 ```
 
-- [ ] **Step 3: Create `api/tests/acg/test_dataset_service.py`**
+- [x] **Step 3: Create `api/tests/acg/test_dataset_service.py`**
 
 ```python
 """dataset_service unit tests."""
@@ -916,7 +916,7 @@ def test_dataset_status_envelope_shape(isolated_data_dir):
     assert status.pddl_ready is False
 ```
 
-- [ ] **Step 4: Create `api/tests/acg/test_consistency_service.py`**
+- [x] **Step 4: Create `api/tests/acg/test_consistency_service.py`**
 
 ```python
 """consistency_service unit tests."""
@@ -980,7 +980,7 @@ def test_orphan_cves_are_warnings_not_errors(sample_nodes, sample_edges):
     assert result.ok is True
 ```
 
-- [ ] **Step 5: Create `api/tests/acg/test_start_routes.py`**
+- [x] **Step 5: Create `api/tests/acg/test_start_routes.py`**
 
 ```python
 """Route-level tests for /api/acg/start.
@@ -1072,14 +1072,14 @@ def test_reset_clears_dataset(client, sample_nodes):
     assert body["slots"]["nodes"]["filled"] is False
 ```
 
-- [ ] **Step 6: Run all backend tests**
+- [x] **Step 6: Run all backend tests**
 
 ```bash
 python -m pytest api/tests -v
 ```
 Expected: 5 (existing) + 9 (dataset_service) + 6 (consistency) + 6 (routes) = 26 tests pass.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add api/tests
@@ -1094,14 +1094,14 @@ git commit -m "test(api/acg): dataset_service, consistency_service, and route te
 - Create: `web/src/lib/query-client.ts`
 - Modify: `web/src/App.tsx`, `web/package.json`
 
-- [ ] **Step 1: Install TanStack Query**
+- [x] **Step 1: Install TanStack Query**
 
 ```bash
 cd web
 npm install @tanstack/react-query @tanstack/react-query-devtools
 ```
 
-- [ ] **Step 2: Create `web/src/lib/query-client.ts`**
+- [x] **Step 2: Create `web/src/lib/query-client.ts`**
 
 ```ts
 import { QueryClient } from "@tanstack/react-query";
@@ -1130,7 +1130,7 @@ export const queryClient = new QueryClient({
 });
 ```
 
-- [ ] **Step 3: Wrap the app in `QueryClientProvider`** — replace `web/src/App.tsx`:
+- [x] **Step 3: Wrap the app in `QueryClientProvider`** — replace `web/src/App.tsx`:
 
 ```tsx
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -1151,13 +1151,13 @@ export default function App() {
 }
 ```
 
-- [ ] **Step 4: Verify build still passes**
+- [x] **Step 4: Verify build still passes**
 
 ```bash
 npm run build
 ```
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 cd ..
