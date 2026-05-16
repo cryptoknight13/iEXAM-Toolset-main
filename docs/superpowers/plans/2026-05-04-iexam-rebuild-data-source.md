@@ -2201,24 +2201,24 @@ git commit -m "test(web/acg): FileSlot — happy upload + schema-error short-cir
 
 ### Task 4.16: Slice 4 end-to-end smoke test
 
-- [ ] **Step 1: Boot the stack**
+- [x] **Step 1: Boot the stack**
 
 ```bash
 ./start.sh &
 sleep 8
 ```
 
-- [ ] **Step 2: Verify in browser**
+- [x] **Step 2: Verify in browser**
 
 Visit `http://localhost:5173/`. The page should redirect to `/acg`. Click "New Network Data" → "Choose". The 4-slot grid appears. Drag `input_data/node-data.json` onto the "Network Nodes" slot — it shows ✓ Uploaded and the count. Repeat for the other three files. Once all four are filled, the "Cross-file consistency" card flips to ✓ passed and the "Dataset loaded" summary card appears with totals. Reload the page — the same state rehydrates from `GET /api/acg/dataset`. Click "Reset all" — slots clear.
 
-- [ ] **Step 3: Stop the stack**
+- [x] **Step 3: Stop the stack**
 
 ```bash
 kill %1 || true
 ```
 
-- [ ] **Step 4: Confirm git is clean (only legacy noise unstaged)**
+- [x] **Step 4: Confirm git is clean (only legacy noise unstaged)**
 
 ```bash
 git status --short | grep -vE '^\s*(M|\?\?) (Backend/|Logs/|docs/superpowers/plans/2026-04-29-iexam-phase-1\.md|web/tsconfig\.tsbuildinfo)'
