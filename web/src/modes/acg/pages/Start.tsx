@@ -1,18 +1,19 @@
 import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { ModeSelector } from "@/modes/acg/components/start/ModeSelector";
 import { SourcePicker, type DataSource } from "@/modes/acg/components/start/SourcePicker";
+import { FileDropZone } from "@/modes/acg/components/start/FileDropZone";
+import { DatasetSummary } from "@/modes/acg/components/start/DatasetSummary";
+import { useDataset } from "@/modes/acg/lib/api";
+import { SLOT_NAMES } from "@/modes/acg/lib/schemas";
 
-/**
- * ACG Start page.
- *
- * Slice 3 scope: Mode selector + Source picker UI only. Selecting a source
- * shows a placeholder explaining that the next slice (Plan 2) wires up the
- * actual upload / example loaders.
- */
 export default function StartPage() {
   const [source, setSource] = useState<DataSource | null>(null);
+  const dataset = useDataset();
+
+  const allFilled =
+    dataset.data !== undefined &&
+    SLOT_NAMES.every((s) => dataset.data!.slots[s].filled);
 
   return (
     <div className="max-w-4xl mx-auto space-y-8">
@@ -27,23 +28,30 @@ export default function StartPage() {
 
       {source === null ? (
         <SourcePicker selected={source} onSelect={setSource} />
+      ) : source === "new" ? (
+        <SectionWithChangeBack onChangeSource={() => setSource(null)}>
+          <FileDropZone />
+        </SectionWithChangeBack>
       ) : (
-        <NextStepPlaceholder source={source} onChangeSource={() => setSource(null)} />
+        <SectionWithChangeBack onChangeSource={() => setSource(null)}>
+          <ExamplePlaceholder />
+        </SectionWithChangeBack>
       )}
+
+      {allFilled && dataset.data && <DatasetSummary status={dataset.data} />}
     </div>
   );
 }
 
-function NextStepPlaceholder({
-  source,
+function SectionWithChangeBack({
+  children,
   onChangeSource,
 }: {
-  source: DataSource;
+  children: React.ReactNode;
   onChangeSource: () => void;
 }) {
-  const label = source === "new" ? "New Network Data" : "Use Example Data";
   return (
-    <section className="rounded-lg border bg-card p-6 space-y-3">
+    <section className="space-y-4">
       <button
         type="button"
         onClick={onChangeSource}
@@ -52,15 +60,18 @@ function NextStepPlaceholder({
         <ArrowLeft className="h-3 w-3" />
         Change source
       </button>
-      <h3 className="text-base font-medium">Selected: {label}</h3>
-      <p className="text-sm text-muted-foreground">
-        The upload and example-loader UI lands in the next plan (functional
-        Start page). The picker on this page is hooked up; everything
-        downstream is intentionally a placeholder for now.
-      </p>
-      <Button disabled variant="outline">
-        Continue (disabled — coming in Plan 2)
-      </Button>
+      {children}
     </section>
+  );
+}
+
+function ExamplePlaceholder() {
+  return (
+    <div className="rounded-lg border bg-card p-6 space-y-2">
+      <h3 className="text-base font-medium">Use Example Data</h3>
+      <p className="text-sm text-muted-foreground">
+        The bundled-example loader lands in Slice 5 of this plan.
+      </p>
+    </div>
   );
 }

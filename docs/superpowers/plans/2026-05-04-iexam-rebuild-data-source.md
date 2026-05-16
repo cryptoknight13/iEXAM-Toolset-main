@@ -1894,7 +1894,7 @@ git commit -m "feat(web/acg): DatasetSummary card (shown after all 4 slots fille
 **Files:**
 - Modify: `web/src/modes/acg/pages/Start.tsx`
 
-- [ ] **Step 1: Replace `web/src/modes/acg/pages/Start.tsx`**
+- [x] **Step 1: Replace `web/src/modes/acg/pages/Start.tsx`**
 
 ```tsx
 import { useState } from "react";
@@ -1983,13 +1983,13 @@ function ExamplePlaceholder() {
 }
 ```
 
-- [ ] **Step 2: Verify build**
+- [x] **Step 2: Verify build**
 
 ```bash
 cd web && npm run build && cd ..
 ```
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add web/
