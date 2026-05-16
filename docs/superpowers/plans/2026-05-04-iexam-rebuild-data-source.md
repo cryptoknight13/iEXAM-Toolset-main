@@ -1819,7 +1819,7 @@ git commit -m "feat(web/acg): FileDropZone — 4-slot grid + reset + consistency
 **Files:**
 - Create: `web/src/modes/acg/components/start/DatasetSummary.tsx`
 
-- [ ] **Step 1: Create**
+- [x] **Step 1: Create**
 
 ```tsx
 import { CheckCircle2 } from "lucide-react";
@@ -1880,7 +1880,7 @@ function Stat({ label, value }: { label: string; value: number }) {
 }
 ```
 
-- [ ] **Step 2: Commit**
+- [x] **Step 2: Commit**
 
 ```bash
 git add web/
