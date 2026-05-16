@@ -2239,7 +2239,7 @@ End state: Picking "Use Example Data" on the Start page reveals a list of bundle
 - Move: `input_data/{node-data,connectivity-edge,cve-data,cve-in-node}.json` → `input_data/test-network/`
 - Create: `input_data/test-network/manifest.json`
 
-- [ ] **Step 1: Create the subdirectory and move files**
+- [x] **Step 1: Create the subdirectory and move files**
 
 ```bash
 cd /Users/rakeshpodder/Documents/GitHub/iEXAM-Toolset
@@ -2250,7 +2250,7 @@ git mv input_data/cve-data.json         input_data/test-network/cve-data.json
 git mv input_data/cve-in-node.json      input_data/test-network/cve-in-node.json
 ```
 
-- [ ] **Step 2: Create `input_data/test-network/manifest.json`**
+- [x] **Step 2: Create `input_data/test-network/manifest.json`**
 
 ```json
 {
@@ -2266,7 +2266,7 @@ git mv input_data/cve-in-node.json      input_data/test-network/cve-in-node.json
 }
 ```
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add input_data/
