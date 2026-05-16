@@ -2003,13 +2003,13 @@ git commit -m "feat(web/acg): Start page renders FileDropZone for 'new' source"
 **Files:**
 - Modify: `web/src/components/shared/Sidebar.tsx`
 
-- [ ] **Step 1: Read the current file**
+- [x] **Step 1: Read the current file**
 
 ```bash
 cat web/src/components/shared/Sidebar.tsx
 ```
 
-- [ ] **Step 2: Replace the bottom dataset block**
+- [x] **Step 2: Replace the bottom dataset block**
 
 In `web/src/components/shared/Sidebar.tsx`, replace the existing dataset div:
 
@@ -2065,13 +2065,13 @@ Add the import at the top with the other imports:
 import { useDataset } from "@/modes/acg/lib/api";
 ```
 
-- [ ] **Step 3: Verify build**
+- [x] **Step 3: Verify build**
 
 ```bash
 cd web && npm run build && cd ..
 ```
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add web/src/components/shared/Sidebar.tsx

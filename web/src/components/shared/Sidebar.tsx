@@ -9,6 +9,7 @@ import {
 import { cn } from "@/lib/utils/cn";
 import { useMode } from "@/app/ModeProvider";
 import { MODE_LABELS } from "@/lib/types/modes";
+import { useDataset } from "@/modes/acg/lib/api";
 
 interface NavItem {
   to: string;
@@ -62,12 +63,38 @@ export function Sidebar() {
         )}
       </nav>
 
-      <div className="px-3 py-3 border-t text-xs text-muted-foreground">
-        <p className="uppercase tracking-wider mb-1">Dataset</p>
-        <p>No dataset loaded</p>
-      </div>
+      <DatasetFooter />
     </aside>
   );
+}
+
+function DatasetFooter() {
+  const dataset = useDataset();
+  return (
+    <div className="px-3 py-3 border-t text-xs text-muted-foreground">
+      <p className="uppercase tracking-wider mb-1">Dataset</p>
+      <DatasetFooterBody />
+    </div>
+  );
+
+  function DatasetFooterBody() {
+    if (dataset.isLoading) return <p>Loading...</p>;
+    if (dataset.error) return <p className="text-destructive">Unavailable</p>;
+    const status = dataset.data!;
+    const filled = (Object.values(status.slots) as { filled: boolean }[]).filter(
+      (s) => s.filled,
+    ).length;
+    if (filled === 0) return <p>No dataset loaded</p>;
+    if (filled < 4) return <p>{filled} of 4 files loaded</p>;
+    return (
+      <>
+        <p className="text-primary">All 4 files loaded</p>
+        {status.consistency && !status.consistency.ok && (
+          <p className="text-destructive">Consistency: failing</p>
+        )}
+      </>
+    );
+  }
 }
 
 function ActiveNavItem({ item }: { item: NavItem }) {
