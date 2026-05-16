@@ -1737,7 +1737,7 @@ git commit -m "feat(web/acg): ConsistencyResult component"
 **Files:**
 - Create: `web/src/modes/acg/components/start/FileDropZone.tsx`
 
-- [ ] **Step 1: Create**
+- [x] **Step 1: Create**
 
 ```tsx
 import { Loader2, RefreshCw } from "lucide-react";
@@ -1805,7 +1805,7 @@ export function FileDropZone() {
 }
 ```
 
-- [ ] **Step 2: Commit**
+- [x] **Step 2: Commit**
 
 ```bash
 git add web/
