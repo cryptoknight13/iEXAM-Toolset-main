@@ -2085,7 +2085,7 @@ git commit -m "feat(web/acg): Sidebar dataset panel reads live status"
 **Files:**
 - Create: `web/src/modes/acg/components/start/FileSlot.test.tsx`
 
-- [ ] **Step 1: Create the test**
+- [x] **Step 1: Create the test**
 
 ```tsx
 import { describe, expect, it, vi, beforeEach } from "vitest";
@@ -2182,14 +2182,14 @@ describe("FileSlot", () => {
 });
 ```
 
-- [ ] **Step 2: Run tests**
+- [x] **Step 2: Run tests**
 
 ```bash
 cd web && npm test
 ```
 Expected: 3 ThemeProvider + 3 SourcePicker + 3 FileSlot = **9 tests pass**.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 cd ..
