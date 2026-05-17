@@ -102,6 +102,16 @@ export interface ValidationOutcome {
   count?: number;
 }
 
+export interface ExampleManifest {
+  name: string;
+  label: string;
+  description: string;
+}
+
+export interface ExamplesList {
+  items: ExampleManifest[];
+}
+
 /** Run client-side validation. Returns a UI-friendly outcome (no exceptions). */
 export function validateSlotPayload(slot: SlotName, payload: unknown): ValidationOutcome {
   const result = SLOT_SCHEMA[slot].safeParse(payload);

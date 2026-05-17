@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiFetch } from "@/lib/api/client";
 import type {
   DatasetStatus,
+  ExamplesList,
   SlotName,
   UploadResponse,
 } from "./schemas";
@@ -57,6 +58,24 @@ export function useResetDataset() {
   return useMutation<DatasetStatus, ApiError, void>({
     mutationFn: () =>
       apiFetch<DatasetStatus>("/api/acg/dataset/reset", { method: "POST" }),
+    onSuccess: (status) => {
+      qc.setQueryData<DatasetStatus>(DATASET_KEY, status);
+    },
+  });
+}
+
+export function useExamples() {
+  return useQuery<ExamplesList, ApiError>({
+    queryKey: ["acg", "examples"],
+    queryFn: () => apiFetch<ExamplesList>("/api/acg/examples"),
+  });
+}
+
+export function useLoadExample() {
+  const qc = useQueryClient();
+  return useMutation<DatasetStatus, ApiError, string>({
+    mutationFn: (name) =>
+      apiFetch<DatasetStatus>(`/api/acg/upload/example/${name}`, { method: "POST" }),
     onSuccess: (status) => {
       qc.setQueryData<DatasetStatus>(DATASET_KEY, status);
     },

@@ -2584,7 +2584,7 @@ git commit -m "test(api/acg): example_service tests (list + load + reset-prior)"
 - Modify: `web/src/modes/acg/lib/schemas.ts`
 - Create: `web/src/modes/acg/components/start/ExampleList.tsx`
 
-- [ ] **Step 1: Add types to `schemas.ts`** — append before `validateSlotPayload`:
+- [x] **Step 1: Add types to `schemas.ts`** — append before `validateSlotPayload`:
 
 ```ts
 export interface ExampleManifest {
@@ -2598,7 +2598,7 @@ export interface ExamplesList {
 }
 ```
 
-- [ ] **Step 2: Add hooks to `api.ts`** — append after `useResetDataset`:
+- [x] **Step 2: Add hooks to `api.ts`** — append after `useResetDataset`:
 
 ```ts
 import type { ExamplesList } from "./schemas";
@@ -2624,7 +2624,7 @@ export function useLoadExample() {
 
 (Update the existing `import type` line to also import `ExamplesList` if it isn't already.)
 
-- [ ] **Step 3: Create `web/src/modes/acg/components/start/ExampleList.tsx`**
+- [x] **Step 3: Create `web/src/modes/acg/components/start/ExampleList.tsx`**
 
 ```tsx
 import { Loader2, Package } from "lucide-react";
@@ -2702,7 +2702,7 @@ export function ExampleList() {
 }
 ```
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add web/
