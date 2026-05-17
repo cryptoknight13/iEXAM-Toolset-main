@@ -157,6 +157,8 @@ class GraphNode(BaseModel):
     label: str
     is_attacker: bool = False
     cve_count: int = 0
+    attrs: dict[str, object] = Field(default_factory=dict)
+    cve_ids: list[str] = Field(default_factory=list)
 
 
 class GraphEdge(BaseModel):
@@ -165,8 +167,58 @@ class GraphEdge(BaseModel):
     target: str
 
 
+class GraphAttackEdge(BaseModel):
+    """An exploit path: attacker (via src) compromises target through cve_id."""
+
+    id: str
+    source: str
+    target: str
+    cve_id: str
+
+
+class PlanHighlights(BaseModel):
+    """IDs to highlight on the network graph for a given plan."""
+
+    node_ids: list[str] = Field(default_factory=list)
+    edge_ids: list[str] = Field(default_factory=list)
+    cve_ids: list[str] = Field(default_factory=list)
+    goal_node_id: Optional[str] = None
+
+
+class PlanResult(BaseModel):
+    """Optimal plan summary returned by POST/GET /api/acg/plan/optimal."""
+
+    goal: Optional[str] = None
+    goal_node_id: Optional[str] = None
+    steps: list[str]
+    step_count: int
+    cost: Optional[int] = None
+    domain: Optional[str] = None
+    problem: Optional[str] = None
+    highlights: PlanHighlights = Field(default_factory=PlanHighlights)
+
+
+class PlanExplanation(BaseModel):
+    """LLM-generated narrative of an optimal plan."""
+
+    text: str
+    model: Optional[str] = None
+    cached: bool = False
+
+
+class GoalsList(BaseModel):
+    items: list[str]
+    current: Optional[str] = None
+
+
+class SetGoalRequest(BaseModel):
+    goal: str
+
+
 class GraphPayload(BaseModel):
     """Cytoscape-friendly view of the active dataset."""
 
     nodes: list[GraphNode]
     edges: list[GraphEdge]
+    attack_edges: list[GraphAttackEdge] = Field(default_factory=list)
+    cves: dict[str, dict[str, object]] = Field(default_factory=dict)

@@ -266,3 +266,7 @@ def clear_pddl() -> None:
     if PDDL_DIR.exists():
         for fname in (DOMAIN_FILENAME, PROBLEM_FILENAME):
             (PDDL_DIR / fname).unlink(missing_ok=True)
+    # Any cached plan or goal is now stale.
+    from api.services.acg import plan_service
+
+    plan_service.clear_goal()

@@ -7,6 +7,7 @@ from api.core.errors import InputValidationError, NotFoundError
 from api.schemas.acg.start import (
     DatasetStatus,
     ExamplesList,
+    GraphAttackEdge,
     GraphEdge,
     GraphNode,
     GraphPayload,
@@ -93,12 +94,18 @@ def load_example(name: str) -> DatasetStatus:
 
 @router.get("/graph", response_model=GraphPayload)
 def get_graph() -> GraphPayload:
-    """Return a Cytoscape-friendly view of the active dataset's topology."""
+    """Return a Cytoscape-friendly view of the active dataset's topology.
+
+    Includes attack_edges: for each connectivity edge whose target has CVEs,
+    one attack_edge per (target_cve) is emitted so the frontend can render a
+    clickable CVE box between source and target.
+    """
     if not dataset_service.all_slots_filled():
         raise NotFoundError("Dataset is not fully loaded")
     nodes = dataset_service.require_slot("nodes")
     edges = dataset_service.require_slot("edges")
     cve_in_node = dataset_service.require_slot("cve_in_node")
+    cves = dataset_service.require_slot("cves")
 
     graph_nodes = [
         GraphNode(
@@ -106,6 +113,8 @@ def get_graph() -> GraphPayload:
             label=str(attrs.get("name", node_id)),
             is_attacker=node_id == "n0" or attrs.get("name") == "Attacker",
             cve_count=len(cve_in_node.get(node_id, [])),
+            attrs=attrs,
+            cve_ids=list(cve_in_node.get(node_id, [])),
         )
         for node_id, attrs in nodes.items()
     ]
@@ -113,4 +122,20 @@ def get_graph() -> GraphPayload:
         GraphEdge(id=edge_id, source=src, target=tgt)
         for edge_id, (src, tgt) in edges.items()
     ]
-    return GraphPayload(nodes=graph_nodes, edges=graph_edges)
+    attack_edges: list[GraphAttackEdge] = []
+    for edge_id, (src, tgt) in edges.items():
+        for cve_id in cve_in_node.get(tgt, []):
+            attack_edges.append(
+                GraphAttackEdge(
+                    id=f"{edge_id}::{cve_id}",
+                    source=src,
+                    target=tgt,
+                    cve_id=cve_id,
+                )
+            )
+    return GraphPayload(
+        nodes=graph_nodes,
+        edges=graph_edges,
+        attack_edges=attack_edges,
+        cves=cves,
+    )

@@ -12,6 +12,8 @@ LOG_FILE: Path = LOGS_DIR / "log.txt"
 DATA_DIR: Path = REPO_ROOT / "Backend" / "pages" / "data"
 PDDL_DIR: Path = REPO_ROOT / "Backend" / "pddl"
 INPUT_DATA_DIR: Path = REPO_ROOT / "input_data"
+DOWNWARD_DIR: Path = REPO_ROOT / "Backend" / "downward"
+PLAN_RESULTS_DIR: Path = REPO_ROOT / "Backend" / "pages" / "_build_plan" / "results"
 
 API_HOST: str = "127.0.0.1"
 API_PORT: int = 8000
