@@ -2716,7 +2716,7 @@ git commit -m "feat(web/acg): ExampleList component + useExamples/useLoadExample
 **Files:**
 - Modify: `web/src/modes/acg/pages/Start.tsx`
 
-- [ ] **Step 1: Replace `ExamplePlaceholder()` with the live ExampleList**
+- [x] **Step 1: Replace `ExamplePlaceholder()` with the live ExampleList**
 
 In `web/src/modes/acg/pages/Start.tsx`, remove the `ExamplePlaceholder` function and replace its use site with `<ExampleList />`. Top of the file: add the import:
 
@@ -2736,13 +2736,13 @@ The render branch becomes:
 
 Delete the now-unused `ExamplePlaceholder` function definition.
 
-- [ ] **Step 2: Verify build**
+- [x] **Step 2: Verify build**
 
 ```bash
 cd web && npm run build && cd ..
 ```
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add web/

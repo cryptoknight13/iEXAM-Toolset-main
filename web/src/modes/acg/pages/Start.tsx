@@ -4,6 +4,7 @@ import { ModeSelector } from "@/modes/acg/components/start/ModeSelector";
 import { SourcePicker, type DataSource } from "@/modes/acg/components/start/SourcePicker";
 import { FileDropZone } from "@/modes/acg/components/start/FileDropZone";
 import { DatasetSummary } from "@/modes/acg/components/start/DatasetSummary";
+import { ExampleList } from "@/modes/acg/components/start/ExampleList";
 import { useDataset } from "@/modes/acg/lib/api";
 import { SLOT_NAMES } from "@/modes/acg/lib/schemas";
 
@@ -34,7 +35,7 @@ export default function StartPage() {
         </SectionWithChangeBack>
       ) : (
         <SectionWithChangeBack onChangeSource={() => setSource(null)}>
-          <ExamplePlaceholder />
+          <ExampleList />
         </SectionWithChangeBack>
       )}
 
@@ -65,13 +66,3 @@ function SectionWithChangeBack({
   );
 }
 
-function ExamplePlaceholder() {
-  return (
-    <div className="rounded-lg border bg-card p-6 space-y-2">
-      <h3 className="text-base font-medium">Use Example Data</h3>
-      <p className="text-sm text-muted-foreground">
-        The bundled-example loader lands in Slice 5 of this plan.
-      </p>
-    </div>
-  );
-}
