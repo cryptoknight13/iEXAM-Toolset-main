@@ -132,6 +132,8 @@ export interface GraphNode {
   label: string;
   is_attacker: boolean;
   cve_count: number;
+  attrs: Record<string, unknown>;
+  cve_ids: string[];
 }
 
 export interface GraphEdge {
@@ -140,9 +142,47 @@ export interface GraphEdge {
   target: string;
 }
 
+export interface GraphAttackEdge {
+  id: string;
+  source: string;
+  target: string;
+  cve_id: string;
+}
+
 export interface GraphPayload {
   nodes: GraphNode[];
   edges: GraphEdge[];
+  attack_edges: GraphAttackEdge[];
+  cves: Record<string, Record<string, unknown>>;
+}
+
+export interface GoalsList {
+  items: string[];
+  current: string | null;
+}
+
+export interface PlanHighlights {
+  node_ids: string[];
+  edge_ids: string[];
+  cve_ids: string[];
+  goal_node_id: string | null;
+}
+
+export interface PlanResult {
+  goal: string | null;
+  goal_node_id: string | null;
+  steps: string[];
+  step_count: number;
+  cost: number | null;
+  domain: string | null;
+  problem: string | null;
+  highlights: PlanHighlights;
+}
+
+export interface PlanExplanation {
+  text: string;
+  model: string | null;
+  cached: boolean;
 }
 
 /** Run client-side validation. Returns a UI-friendly outcome (no exceptions). */

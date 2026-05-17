@@ -9,10 +9,13 @@ import { ApiError, apiFetch } from "@/lib/api/client";
 import type {
   DatasetStatus,
   ExamplesList,
+  GoalsList,
   GraphPayload,
   PddlFile,
   PddlGenerateResponse,
   PddlKind,
+  PlanExplanation,
+  PlanResult,
   SlotName,
   UploadResponse,
 } from "./schemas";
@@ -121,5 +124,77 @@ export function useGraph(enabled: boolean) {
     queryKey: ["acg", "graph"],
     queryFn: () => apiFetch<GraphPayload>("/api/acg/graph"),
     enabled,
+  });
+}
+
+const GOALS_KEY = ["acg", "plan", "goals"] as const;
+const OPTIMAL_PLAN_KEY = ["acg", "plan", "optimal"] as const;
+
+export function useGoals(enabled: boolean) {
+  return useQuery<GoalsList, ApiError>({
+    queryKey: GOALS_KEY,
+    queryFn: () => apiFetch<GoalsList>("/api/acg/plan/goals"),
+    enabled,
+  });
+}
+
+export function useSetGoal() {
+  const qc = useQueryClient();
+  return useMutation<GoalsList, ApiError, string>({
+    mutationFn: (goal) =>
+      apiFetch<GoalsList>("/api/acg/plan/goal", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ goal }),
+      }),
+    onSuccess: (data) => {
+      qc.setQueryData<GoalsList>(GOALS_KEY, data);
+      qc.removeQueries({ queryKey: OPTIMAL_PLAN_KEY });
+    },
+  });
+}
+
+export function useOptimalPlan(enabled: boolean) {
+  return useQuery<PlanResult, ApiError>({
+    queryKey: OPTIMAL_PLAN_KEY,
+    queryFn: () => apiFetch<PlanResult>("/api/acg/plan/optimal"),
+    enabled,
+    retry: false,
+  });
+}
+
+export function useRunOptimalPlan() {
+  const qc = useQueryClient();
+  return useMutation<PlanResult, ApiError, void>({
+    mutationFn: () =>
+      apiFetch<PlanResult>("/api/acg/plan/optimal", { method: "POST" }),
+    onSuccess: (plan) => {
+      qc.setQueryData<PlanResult>(OPTIMAL_PLAN_KEY, plan);
+      qc.removeQueries({ queryKey: ["acg", "plan", "explanation"] });
+    },
+  });
+}
+
+const EXPLANATION_KEY = ["acg", "plan", "explanation"] as const;
+
+export function useCachedExplanation(enabled: boolean) {
+  return useQuery<PlanExplanation, ApiError>({
+    queryKey: EXPLANATION_KEY,
+    queryFn: () => apiFetch<PlanExplanation>("/api/acg/plan/optimal/explain"),
+    enabled,
+    retry: false,
+  });
+}
+
+export function useGenerateExplanation() {
+  const qc = useQueryClient();
+  return useMutation<PlanExplanation, ApiError, void>({
+    mutationFn: () =>
+      apiFetch<PlanExplanation>("/api/acg/plan/optimal/explain", {
+        method: "POST",
+      }),
+    onSuccess: (exp) => {
+      qc.setQueryData<PlanExplanation>(EXPLANATION_KEY, exp);
+    },
   });
 }
