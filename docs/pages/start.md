@@ -32,3 +32,43 @@ The functional Start page (Plan 2) introduces:
 - Cytoscape graph preview.
 - Explicit "Generate PDDL" with download / view actions.
 - Continue-to-Plan CTA and sidebar unlock.
+
+## Plan 2a additions (Slices 4–5)
+
+State (extended):
+
+| State | Description |
+|---|---|
+| `picking-source` | Mode selector + source picker (Plan 1) |
+| `source-new` | 4-slot uploader visible; per-slot validation runs client-side |
+| `source-example` | Bundled-example list visible |
+| `dataset-loaded` | All 4 slots filled; DatasetSummary card shown; cross-file consistency ran |
+
+Components (additions):
+- `FileSlot` — one slot, validates against Zod, uploads to `/api/acg/upload/{slot}`.
+- `FileDropZone` — 4-slot grid + reset.
+- `ConsistencyResult` — renders the cross-file integrity report.
+- `DatasetSummary` — shown when all 4 slots are filled.
+- `ExampleList` — picker for bundled examples (Slice 5).
+
+API calls:
+- `GET /api/acg/dataset` — current dataset envelope (used by Sidebar + Start page).
+- `POST /api/acg/upload/{slot}` — per-slot upload (multipart/form-data).
+- `POST /api/acg/dataset/reset` — clear all 4 slots.
+- `GET /api/acg/examples` — list bundled examples.
+- `POST /api/acg/upload/example/{name}` — load a bundled example.
+
+Filename normalization: every uploaded file is renamed to its canonical name (`node-data.json`, `connectivity-edge.json`, `cve-data.json`, `cve-in-node.json`) when persisted to `Backend/pages/data/`.
+
+Cross-file consistency checks (errors block proceeding):
+- Edges reference nodes that exist in `node-data.json`.
+- `cve-in-node` keys reference nodes that exist in `node-data.json`.
+- `cve-in-node` values reference CVEs that exist in `cve-data.json`.
+
+Cross-file consistency checks (warnings only):
+- Orphan CVEs (not referenced by any node).
+- Nodes with no CVE entries.
+
+Next plan (Plan 2b) introduces:
+- Cytoscape graph preview from the active dataset.
+- Explicit "Generate PDDL" with view/download.

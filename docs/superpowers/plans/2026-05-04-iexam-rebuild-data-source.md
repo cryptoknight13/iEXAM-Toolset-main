@@ -2766,7 +2766,7 @@ Browser: visit `http://localhost:5173/`. Click "Use Example Data" → "Choose". 
 kill %1 || true
 ```
 
-- [ ] **Step 2: Final test counts**
+- [x] **Step 2: Final test counts**
 
 ```bash
 source .iEXAM/bin/activate
@@ -2777,7 +2777,7 @@ Expected:
 - Backend: 31 tests pass.
 - Frontend: 9 tests pass (3 ThemeProvider + 3 SourcePicker + 3 FileSlot).
 
-- [ ] **Step 3: Update `docs/pages/start.md`** (Plan 2a addendum)
+- [x] **Step 3: Update `docs/pages/start.md`** (Plan 2a addendum)
 
 Append to `docs/pages/start.md`:
 
