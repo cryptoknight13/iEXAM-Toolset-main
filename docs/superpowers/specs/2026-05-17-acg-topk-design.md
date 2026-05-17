@@ -31,7 +31,7 @@ ForbidIterative (`Backend/forbiditerative/`) is already vendored in the repo and
 
 ### 3.1 New service — `api/services/acg/topk_service.py`
 
-Mirrors `plan_service.py`. Imports `_extract_highlights` and `_read_plan_steps` directly from `plan_service` (no module split — keeps the diff small).
+Mirrors `plan_service.py`. Imports `_extract_highlights` directly from `plan_service` (no module split — keeps the diff small). `_read_plan_steps` is not needed: ForbidIterative returns pre-parsed `{"cost", "actions"}` plan dicts.
 
 ```python
 RESULTS_FILE = PLAN_RESULTS_DIR / "topk_plans.json"
@@ -52,9 +52,11 @@ def clear_topk_explanation(index: int) -> None: ...
 `run_topk` responsibilities:
 - Validate `K_MIN ≤ k ≤ K_MAX`; reject otherwise via `InputValidationError`.
 - Validate goal set + PDDL exists (reuse `plan_service` checks).
-- Invoke ForbidIterative as a subprocess (matches Fast Downward pattern, gives clean `subprocess.TimeoutExpired` handling). Command: `python -m forbiditerative.plan --planner topk --domain <d> --problem <p> --number-of-plans <k> --reordering NEIGHBOURS_INTERFERE --symmetries --use-local-folder --clean-local-folder --suppress-planners-output`, run with `cwd=PLAN_RESULTS_DIR / "topk_workdir"` so `--use-local-folder` artifacts stay isolated, env `PYTHONPATH=Backend/forbiditerative`.
-- On timeout (`TOPK_TIMEOUT_SECONDS`): raise `InputValidationError`.
-- ForbidIterative emits `sas_plan.<i>` files (1-indexed) in the working folder. Glob them, parse each with `_read_plan_steps`, run `_extract_highlights` per plan, build per-plan dict (re-indexed 0-based).
+- Add `Backend/forbiditerative/` to `sys.path` (one-time, at module import) so `from forbiditerative import planners` resolves.
+- Call `planners.plan_topk(domain_file=Path, problem_file=Path, number_of_plans_bound=k, timeout=TOPK_TIMEOUT_SECONDS, suppress_planner_output=True)`.
+- ForbidIterative spawns its planner via `subprocess` internally and writes plans to a temp results file. The returned dict has `{"plans": [{"cost": int, "actions": [str, ...]}, ...], "planner_output": str, "planner_error": str}`.
+- If `result is None` or `result["plans"]` is empty → `InputValidationError("Planner produced no plans")` (include `planner_error` tail if present).
+- For each plan in `result["plans"]` (in returned order; planner emits cost-ascending): wrap with `_extract_highlights(plan["actions"], goal_name)`, build per-plan dict with `index` (0-based), `steps = plan["actions"]`, `step_count`, `cost`, `highlights`.
 - Write aggregate to `RESULTS_FILE`.
 - Clear any stale per-plan explanations in `EXPLANATIONS_DIR`.
 
