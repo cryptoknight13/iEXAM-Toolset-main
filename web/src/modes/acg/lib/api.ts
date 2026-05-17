@@ -9,6 +9,10 @@ import { ApiError, apiFetch } from "@/lib/api/client";
 import type {
   DatasetStatus,
   ExamplesList,
+  GraphPayload,
+  PddlFile,
+  PddlGenerateResponse,
+  PddlKind,
   SlotName,
   UploadResponse,
 } from "./schemas";
@@ -49,6 +53,8 @@ export function useUploadSlot() {
     mutationFn: ({ slot, file }) => uploadFileToSlot(slot, file),
     onSuccess: (response) => {
       qc.setQueryData<DatasetStatus>(DATASET_KEY, response.dataset);
+      qc.invalidateQueries({ queryKey: ["acg", "graph"] });
+      qc.invalidateQueries({ queryKey: ["acg", "pddl"] });
     },
   });
 }
@@ -60,6 +66,8 @@ export function useResetDataset() {
       apiFetch<DatasetStatus>("/api/acg/dataset/reset", { method: "POST" }),
     onSuccess: (status) => {
       qc.setQueryData<DatasetStatus>(DATASET_KEY, status);
+      qc.invalidateQueries({ queryKey: ["acg", "graph"] });
+      qc.invalidateQueries({ queryKey: ["acg", "pddl"] });
     },
   });
 }
@@ -78,6 +86,40 @@ export function useLoadExample() {
       apiFetch<DatasetStatus>(`/api/acg/upload/example/${name}`, { method: "POST" }),
     onSuccess: (status) => {
       qc.setQueryData<DatasetStatus>(DATASET_KEY, status);
+      qc.invalidateQueries({ queryKey: ["acg", "graph"] });
+      qc.invalidateQueries({ queryKey: ["acg", "pddl"] });
     },
+  });
+}
+
+export function useGeneratePddl() {
+  const qc = useQueryClient();
+  return useMutation<PddlGenerateResponse, ApiError, void>({
+    mutationFn: () =>
+      apiFetch<PddlGenerateResponse>("/api/acg/pddl/generate", { method: "POST" }),
+    onSuccess: (res) => {
+      qc.setQueryData<DatasetStatus>(DATASET_KEY, res.dataset);
+      qc.invalidateQueries({ queryKey: ["acg", "pddl"] });
+    },
+  });
+}
+
+export function usePddlFile(kind: PddlKind, enabled: boolean) {
+  return useQuery<PddlFile, ApiError>({
+    queryKey: ["acg", "pddl", kind],
+    queryFn: () => apiFetch<PddlFile>(`/api/acg/pddl/${kind}`),
+    enabled,
+  });
+}
+
+export function pddlDownloadUrl(kind: PddlKind): string {
+  return `/api/acg/pddl/${kind}/download`;
+}
+
+export function useGraph(enabled: boolean) {
+  return useQuery<GraphPayload, ApiError>({
+    queryKey: ["acg", "graph"],
+    queryFn: () => apiFetch<GraphPayload>("/api/acg/graph"),
+    enabled,
   });
 }

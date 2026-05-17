@@ -1,10 +1,13 @@
 import { useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
+import { Link } from "react-router-dom";
 import { ModeSelector } from "@/modes/acg/components/start/ModeSelector";
 import { SourcePicker, type DataSource } from "@/modes/acg/components/start/SourcePicker";
 import { FileDropZone } from "@/modes/acg/components/start/FileDropZone";
 import { DatasetSummary } from "@/modes/acg/components/start/DatasetSummary";
 import { ExampleList } from "@/modes/acg/components/start/ExampleList";
+import { GraphPreview } from "@/modes/acg/components/start/GraphPreview";
+import { PddlPanel } from "@/modes/acg/components/start/PddlPanel";
 import { useDataset } from "@/modes/acg/lib/api";
 import { SLOT_NAMES } from "@/modes/acg/lib/schemas";
 
@@ -15,6 +18,10 @@ export default function StartPage() {
   const allFilled =
     dataset.data !== undefined &&
     SLOT_NAMES.every((s) => dataset.data!.slots[s].filled);
+
+  const consistencyOk = dataset.data?.consistency?.ok ?? false;
+  const canGenerate = allFilled && consistencyOk;
+  const pddlReady = dataset.data?.pddl_ready ?? false;
 
   return (
     <div className="max-w-4xl mx-auto space-y-8">
@@ -40,6 +47,24 @@ export default function StartPage() {
       )}
 
       {allFilled && dataset.data && <DatasetSummary status={dataset.data} />}
+
+      {allFilled && <GraphPreview enabled={allFilled} />}
+
+      {allFilled && (
+        <PddlPanel pddlReady={pddlReady} canGenerate={canGenerate} />
+      )}
+
+      {pddlReady && (
+        <div className="flex justify-end">
+          <Link
+            to="/acg/plan"
+            className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
+          >
+            Continue to Plan
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+      )}
     </div>
   );
 }
@@ -65,4 +90,3 @@ function SectionWithChangeBack({
     </section>
   );
 }
-

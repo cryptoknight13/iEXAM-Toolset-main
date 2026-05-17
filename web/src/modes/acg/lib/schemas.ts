@@ -112,6 +112,39 @@ export interface ExamplesList {
   items: ExampleManifest[];
 }
 
+export type PddlKind = "domain" | "problem";
+
+export interface PddlFile {
+  kind: PddlKind;
+  filename: string;
+  content: string;
+}
+
+export interface PddlGenerateResponse {
+  ok: boolean;
+  domain_chars: number;
+  problem_chars: number;
+  dataset: DatasetStatus;
+}
+
+export interface GraphNode {
+  id: string;
+  label: string;
+  is_attacker: boolean;
+  cve_count: number;
+}
+
+export interface GraphEdge {
+  id: string;
+  source: string;
+  target: string;
+}
+
+export interface GraphPayload {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
+
 /** Run client-side validation. Returns a UI-friendly outcome (no exceptions). */
 export function validateSlotPayload(slot: SlotName, payload: unknown): ValidationOutcome {
   const result = SLOT_SCHEMA[slot].safeParse(payload);

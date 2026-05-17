@@ -22,13 +22,17 @@ interface NavItem {
 /** Left navigation. Items adapt to the active mode; disabled items show a tooltip. */
 export function Sidebar() {
   const mode = useMode();
+  const dataset = useDataset();
+  const pddlReady = dataset.data?.pddl_ready ?? false;
   const items: NavItem[] = [
     { to: `/${mode}`, label: "Start", icon: Upload },
     {
       to: `/${mode}/plan`,
       label: "Plan",
       icon: PlayCircle,
-      disabledReason: "Available after PDDL is generated on Start",
+      disabledReason: pddlReady
+        ? undefined
+        : "Available after PDDL is generated on Start",
     },
     {
       to: `/${mode}/metric1`,
