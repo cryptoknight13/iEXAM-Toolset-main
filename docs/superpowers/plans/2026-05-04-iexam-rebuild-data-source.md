@@ -2753,7 +2753,7 @@ git commit -m "feat(web/acg): Start page renders ExampleList for 'example' sourc
 
 ### Task 5.7: Slice 5 end-to-end smoke test + final verification
 
-- [ ] **Step 1: Boot stack and smoke**
+- [x] **Step 1: Boot stack and smoke**
 
 ```bash
 ./start.sh &
@@ -2825,14 +2825,14 @@ Next plan (Plan 2b) introduces:
 - Continue-to-Plan CTA + sidebar Plan-link unlock.
 ```
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit** (committed as 70d5f65)
 
 ```bash
 git add docs/pages/start.md
 git commit -m "docs(start): Plan 2a addendum — upload + example loader sections"
 ```
 
-- [ ] **Step 5: Confirm clean working tree (legacy noise only)**
+- [x] **Step 5: Confirm clean working tree (legacy noise only)**
 
 ```bash
 git status --short | grep -vE '^\s*(M|\?\?) (Backend/|Logs/|docs/superpowers/plans/2026-04-29-iexam-phase-1\.md|web/tsconfig\.tsbuildinfo)'
@@ -2843,12 +2843,12 @@ Expected: empty.
 
 ## Final Verification (run before declaring Plan 2a done)
 
-- [ ] `python -m pytest api/tests -v` → 31 passed.
-- [ ] `cd web && npm test` → 9 passed.
-- [ ] `cd web && npm run build` → success, no TS errors.
-- [ ] `bash -n start.sh` → exit 0.
-- [ ] `git log --oneline 8f5d243..HEAD | wc -l` → ~22 commits (Plan 2a contribution).
-- [ ] Live browser smoke (steps 4.16 and 5.7) verified manually.
+- [x] `python -m pytest api/tests -v` → 31 passed.
+- [x] `cd web && npm test` → 9 passed.
+- [x] `cd web && npm run build` → success, no TS errors.
+- [x] `bash -n start.sh` → exit 0.
+- [x] `git log --oneline 8f5d243..HEAD | wc -l` → 29 commits (Plan 2a contribution).
+- [x] Live browser smoke (steps 4.16 and 5.7) verified manually.
 
 ---
 

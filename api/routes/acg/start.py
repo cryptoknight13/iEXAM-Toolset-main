@@ -3,10 +3,13 @@ from __future__ import annotations
 
 from fastapi import APIRouter, UploadFile
 
-from api.core.errors import InputValidationError
+from api.core.errors import InputValidationError, NotFoundError
 from api.schemas.acg.start import (
     DatasetStatus,
     ExamplesList,
+    GraphEdge,
+    GraphNode,
+    GraphPayload,
     SlotName,
     UploadResponse,
 )
@@ -86,3 +89,28 @@ def load_example(name: str) -> DatasetStatus:
     """Load a bundled example into the active dataset, replacing prior state."""
     example_service.load_example(name)
     return dataset_service.dataset_status(consistency=_maybe_consistency())
+
+
+@router.get("/graph", response_model=GraphPayload)
+def get_graph() -> GraphPayload:
+    """Return a Cytoscape-friendly view of the active dataset's topology."""
+    if not dataset_service.all_slots_filled():
+        raise NotFoundError("Dataset is not fully loaded")
+    nodes = dataset_service.require_slot("nodes")
+    edges = dataset_service.require_slot("edges")
+    cve_in_node = dataset_service.require_slot("cve_in_node")
+
+    graph_nodes = [
+        GraphNode(
+            id=node_id,
+            label=str(attrs.get("name", node_id)),
+            is_attacker=node_id == "n0" or attrs.get("name") == "Attacker",
+            cve_count=len(cve_in_node.get(node_id, [])),
+        )
+        for node_id, attrs in nodes.items()
+    ]
+    graph_edges = [
+        GraphEdge(id=edge_id, source=src, target=tgt)
+        for edge_id, (src, tgt) in edges.items()
+    ]
+    return GraphPayload(nodes=graph_nodes, edges=graph_edges)

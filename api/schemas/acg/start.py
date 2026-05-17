@@ -133,3 +133,40 @@ class ExampleManifest(BaseModel):
 
 class ExamplesList(BaseModel):
     items: list[ExampleManifest]
+
+
+class PddlGenerateResponse(BaseModel):
+    """Returned by POST /api/acg/pddl/generate."""
+
+    ok: bool
+    domain_chars: int
+    problem_chars: int
+    dataset: DatasetStatus
+
+
+class PddlFile(BaseModel):
+    """Returned by GET /api/acg/pddl/{kind}."""
+
+    kind: Literal["domain", "problem"]
+    filename: str
+    content: str
+
+
+class GraphNode(BaseModel):
+    id: str
+    label: str
+    is_attacker: bool = False
+    cve_count: int = 0
+
+
+class GraphEdge(BaseModel):
+    id: str
+    source: str
+    target: str
+
+
+class GraphPayload(BaseModel):
+    """Cytoscape-friendly view of the active dataset."""
+
+    nodes: list[GraphNode]
+    edges: list[GraphEdge]

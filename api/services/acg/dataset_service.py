@@ -76,12 +76,18 @@ def parse_and_validate(slot: SlotName, raw_text: str) -> dict[str, Any]:
 
 
 def save_slot(slot: SlotName, validated: dict[str, Any]) -> SlotStats:
-    """Atomically write the validated payload under its canonical name."""
+    """Atomically write the validated payload under its canonical name.
+
+    Any cached PDDL is cleared because the dataset has changed.
+    """
     _ensure_data_dir()
     target = _slot_path(slot)
     tmp = target.with_suffix(target.suffix + ".tmp")
     tmp.write_text(json.dumps(validated, indent=2), encoding="utf-8")
     os.replace(tmp, target)
+    from api.services.acg import pddl_service
+
+    pddl_service.clear_pddl()
     return SlotStats(count=len(validated), saved_as=target.name)
 
 
@@ -112,20 +118,20 @@ def slot_state(slot: SlotName) -> SlotState:
 
 
 def reset_dataset() -> None:
-    """Delete all 4 canonical files. Idempotent: missing files are ignored."""
+    """Delete all 4 canonical files plus any cached PDDL. Idempotent."""
     for slot in SLOT_NAMES:
         path = _slot_path(slot)
         if path.exists():
             path.unlink()
+    from api.services.acg import pddl_service
+
+    pddl_service.clear_pddl()
 
 
 def pddl_files_present() -> bool:
-    """True if both PDDL artifacts exist (slice 7 may rewrite this)."""
-    from api.core.config import PDDL_DIR
+    from api.services.acg import pddl_service
 
-    return (PDDL_DIR / "NetDomain.pddl").exists() and (
-        PDDL_DIR / "newNetProblem.pddl"
-    ).exists()
+    return pddl_service.pddl_exists()
 
 
 def dataset_status(consistency: Any | None = None) -> DatasetStatus:
