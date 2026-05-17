@@ -2395,7 +2395,7 @@ git commit -m "feat(api/acg): example_service and ExampleManifest schema"
 **Files:**
 - Modify: `api/routes/acg/start.py`
 
-- [ ] **Step 1: Add the routes** — append to `api/routes/acg/start.py`:
+- [x] **Step 1: Add the routes** — append to `api/routes/acg/start.py`:
 
 ```python
 from api.schemas.acg.start import ExamplesList
@@ -2415,7 +2415,7 @@ def load_example(name: str) -> DatasetStatus:
     return dataset_service.dataset_status(consistency=_maybe_consistency())
 ```
 
-- [ ] **Step 2: Smoke-test**
+- [x] **Step 2: Smoke-test**
 
 ```bash
 python -m uvicorn api.main:app --host 127.0.0.1 --port 8000 &
@@ -2426,7 +2426,7 @@ kill %1
 ```
 Expected: examples list shows test-network; load returns a `DatasetStatus` with all 4 slots filled and `consistency.ok = true`.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add api/routes/acg/start.py

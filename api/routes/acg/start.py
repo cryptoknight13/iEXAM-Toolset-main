@@ -6,10 +6,11 @@ from fastapi import APIRouter, UploadFile
 from api.core.errors import InputValidationError
 from api.schemas.acg.start import (
     DatasetStatus,
+    ExamplesList,
     SlotName,
     UploadResponse,
 )
-from api.services.acg import consistency_service, dataset_service
+from api.services.acg import consistency_service, dataset_service, example_service
 
 router = APIRouter(prefix="/api/acg", tags=["acg-start"])
 
@@ -72,3 +73,16 @@ def reset_dataset() -> DatasetStatus:
     """Delete all 4 canonical files. Idempotent."""
     dataset_service.reset_dataset()
     return dataset_service.dataset_status(consistency=None)
+
+
+@router.get("/examples", response_model=ExamplesList)
+def list_examples() -> ExamplesList:
+    """List bundled example datasets discovered under `input_data/`."""
+    return example_service.list_examples()
+
+
+@router.post("/upload/example/{name}", response_model=DatasetStatus)
+def load_example(name: str) -> DatasetStatus:
+    """Load a bundled example into the active dataset, replacing prior state."""
+    example_service.load_example(name)
+    return dataset_service.dataset_status(consistency=_maybe_consistency())
