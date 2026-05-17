@@ -13,7 +13,13 @@ import { SLOT_NAMES } from "@/modes/acg/lib/schemas";
 
 export default function StartPage() {
   const [source, setSource] = useState<DataSource | null>(null);
+  const [engaged, setEngaged] = useState(false);
   const dataset = useDataset();
+
+  function changeSource() {
+    setSource(null);
+    setEngaged(false);
+  }
 
   const allFilled =
     dataset.data !== undefined &&
@@ -24,7 +30,7 @@ export default function StartPage() {
   const pddlReady = dataset.data?.pddl_ready ?? false;
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8">
+    <div className="max-w-6xl mx-auto space-y-8">
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Start</h1>
         <p className="text-sm text-muted-foreground">
@@ -37,24 +43,26 @@ export default function StartPage() {
       {source === null ? (
         <SourcePicker selected={source} onSelect={setSource} />
       ) : source === "new" ? (
-        <SectionWithChangeBack onChangeSource={() => setSource(null)}>
-          <FileDropZone />
+        <SectionWithChangeBack onChangeSource={changeSource}>
+          <FileDropZone onLoaded={() => setEngaged(true)} />
         </SectionWithChangeBack>
       ) : (
-        <SectionWithChangeBack onChangeSource={() => setSource(null)}>
-          <ExampleList />
+        <SectionWithChangeBack onChangeSource={changeSource}>
+          <ExampleList onLoaded={() => setEngaged(true)} />
         </SectionWithChangeBack>
       )}
 
-      {allFilled && dataset.data && <DatasetSummary status={dataset.data} />}
+      {engaged && allFilled && dataset.data && (
+        <DatasetSummary status={dataset.data} />
+      )}
 
-      {allFilled && <GraphPreview enabled={allFilled} />}
+      {engaged && allFilled && <GraphPreview enabled={allFilled} />}
 
-      {allFilled && (
+      {engaged && allFilled && (
         <PddlPanel pddlReady={pddlReady} canGenerate={canGenerate} />
       )}
 
-      {pddlReady && (
+      {engaged && pddlReady && (
         <div className="flex justify-end">
           <Link
             to="/acg/plan"

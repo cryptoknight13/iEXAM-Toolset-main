@@ -1,5 +1,4 @@
 import { CheckCircle2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { DatasetStatus } from "@/modes/acg/lib/schemas";
 
@@ -29,12 +28,6 @@ export function DatasetSummary({ status }: Props) {
           <Stat label="CVEs" value={totals.cves} />
           <Stat label="CVE links" value={totals.cve_in_node} />
         </dl>
-        <p className="text-xs text-muted-foreground">
-          Graph preview and PDDL generation are added in the next slice.
-        </p>
-        <Button disabled variant="outline">
-          Continue (disabled — coming in Plan 2b)
-        </Button>
       </CardContent>
     </Card>
   );

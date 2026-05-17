@@ -3,7 +3,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useExamples, useLoadExample } from "@/modes/acg/lib/api";
 
-export function ExampleList() {
+interface Props {
+  onLoaded?: () => void;
+}
+
+export function ExampleList({ onLoaded }: Props = {}) {
   const examples = useExamples();
   const load = useLoadExample();
 
@@ -44,7 +48,9 @@ export function ExampleList() {
             <CardContent className="space-y-3">
               <p className="text-sm text-muted-foreground">{ex.description}</p>
               <Button
-                onClick={() => load.mutate(ex.name)}
+                onClick={() =>
+                  load.mutate(ex.name, { onSuccess: () => onLoaded?.() })
+                }
                 disabled={isLoading || load.isPending}
               >
                 {isLoading ? (

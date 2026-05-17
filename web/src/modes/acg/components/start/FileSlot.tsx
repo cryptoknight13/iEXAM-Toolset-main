@@ -14,6 +14,7 @@ import { useUploadSlot } from "@/modes/acg/lib/api";
 interface Props {
   slot: SlotName;
   state: SlotState;
+  onLoaded?: () => void;
 }
 
 type LocalState =
@@ -24,7 +25,7 @@ type LocalState =
   | { kind: "server-error"; filename: string; message: string }
   | { kind: "uploaded"; filename: string; count: number };
 
-export function FileSlot({ slot, state }: Props) {
+export function FileSlot({ slot, state, onLoaded }: Props) {
   const [local, setLocal] = useState<LocalState>({ kind: "idle" });
   const fileInputRef = useRef<HTMLInputElement>(null);
   const upload = useUploadSlot();
@@ -58,8 +59,10 @@ export function FileSlot({ slot, state }: Props) {
       upload.mutate(
         { slot, file },
         {
-          onSuccess: (resp) =>
-            setLocal({ kind: "uploaded", filename: file.name, count: resp.stats.count }),
+          onSuccess: (resp) => {
+            setLocal({ kind: "uploaded", filename: file.name, count: resp.stats.count });
+            onLoaded?.();
+          },
           onError: (err) =>
             setLocal({
               kind: "server-error",

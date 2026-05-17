@@ -5,7 +5,11 @@ import { SLOT_NAMES, type SlotName } from "@/modes/acg/lib/schemas";
 import { FileSlot } from "./FileSlot";
 import { ConsistencyResult } from "./ConsistencyResult";
 
-export function FileDropZone() {
+interface Props {
+  onLoaded?: () => void;
+}
+
+export function FileDropZone({ onLoaded }: Props = {}) {
   const dataset = useDataset();
   const reset = useResetDataset();
 
@@ -47,7 +51,12 @@ export function FileDropZone() {
 
       <div className="grid gap-3 sm:grid-cols-2">
         {SLOT_NAMES.map((slot: SlotName) => (
-          <FileSlot key={slot} slot={slot} state={status.slots[slot]} />
+          <FileSlot
+            key={slot}
+            slot={slot}
+            state={status.slots[slot]}
+            onLoaded={onLoaded}
+          />
         ))}
       </div>
 
