@@ -2281,7 +2281,7 @@ git commit -m "chore(input_data): migrate sample dataset into test-network/ with
 - Create: `api/services/acg/example_service.py`
 - Modify: `api/schemas/acg/start.py` (add `ExampleManifest`, `ExamplesList`)
 
-- [ ] **Step 1: Add manifest models** — append to `api/schemas/acg/start.py`:
+- [x] **Step 1: Add manifest models** — append to `api/schemas/acg/start.py`:
 
 ```python
 class ExampleManifest(BaseModel):
@@ -2296,7 +2296,7 @@ class ExamplesList(BaseModel):
     items: list[ExampleManifest]
 ```
 
-- [ ] **Step 2: Create `api/services/acg/example_service.py`**
+- [x] **Step 2: Create `api/services/acg/example_service.py`**
 
 ```python
 """Bundled-example discovery and loading.
@@ -2373,7 +2373,7 @@ def load_example(name: str) -> None:
         dataset_service.save_slot(slot, validated)
 ```
 
-- [ ] **Step 3: Sanity-import**
+- [x] **Step 3: Sanity-import**
 
 ```bash
 source .iEXAM/bin/activate
@@ -2381,7 +2381,7 @@ python -c "from api.services.acg.example_service import list_examples, load_exam
 ```
 Expected: `items=[ExampleManifest(name='test-network', label='Test Network', description='A small example network...')]`
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add api/schemas api/services

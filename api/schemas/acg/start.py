@@ -121,3 +121,15 @@ class UploadResponse(BaseModel):
     saved_as: str
     stats: SlotStats
     dataset: DatasetStatus
+
+
+class ExampleManifest(BaseModel):
+    """Lightweight description of a bundled example dataset."""
+
+    name: str
+    label: str
+    description: str
+
+
+class ExamplesList(BaseModel):
+    items: list[ExampleManifest]
