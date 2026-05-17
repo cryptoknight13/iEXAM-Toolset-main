@@ -2440,7 +2440,7 @@ git commit -m "feat(api/acg): /examples list and /upload/example/{name} routes"
 **Files:**
 - Create: `api/tests/acg/test_example_service.py`
 
-- [ ] **Step 1: Create**
+- [x] **Step 1: Create**
 
 ```python
 """example_service unit tests."""
@@ -2561,14 +2561,14 @@ def test_load_example_resets_prior_dataset(
     assert "n0" in nodes
 ```
 
-- [ ] **Step 2: Run tests**
+- [x] **Step 2: Run tests**
 
 ```bash
 python -m pytest api/tests -v
 ```
 Expected: 26 (existing) + 5 (example service) = **31 tests pass**.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add api/tests
