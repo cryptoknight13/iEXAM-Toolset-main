@@ -15,17 +15,43 @@ fi
 # shellcheck disable=SC1091
 source .iEXAM/bin/activate
 
+# --- load .env (KEY=value lines) into the environment so uvicorn inherits ---
+if [ -f ".env" ]; then
+  set -a
+  # shellcheck disable=SC1091
+  source .env
+  set +a
+fi
+
 # --- log file ---
 mkdir -p Logs
 : > Logs/log.txt
 
 # --- free ports ---
-for port in 8000 5173; do
-  pid="$(lsof -ti :$port || true)"
-  if [ -n "$pid" ]; then
-    echo "killing process on port $port (pid=$pid)"
-    kill -9 "$pid" || true
+# lsof -ti may return multiple PIDs (one per line) when reloader + worker
+# both bind, or when stale processes linger. Kill each individually and
+# wait briefly for the port to actually free.
+free_port() {
+  local port="$1"
+  local pids
+  pids="$(lsof -ti :"$port" 2>/dev/null || true)"
+  if [ -z "$pids" ]; then
+    return
   fi
+  echo "killing process(es) on port $port: $(echo "$pids" | tr '\n' ' ')"
+  echo "$pids" | xargs kill -9 2>/dev/null || true
+  # Wait up to 3s for the port to clear.
+  for _ in 1 2 3 4 5 6; do
+    if [ -z "$(lsof -ti :"$port" 2>/dev/null || true)" ]; then
+      return
+    fi
+    sleep 0.5
+  done
+  echo "warning: port $port still busy after kill" >&2
+}
+
+for port in 8000 5173; do
+  free_port "$port"
 done
 
 # --- web deps (only if missing) ---
