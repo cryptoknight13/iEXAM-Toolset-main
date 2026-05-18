@@ -44,3 +44,52 @@ def test_metric1_error_classes_present():
     assert errors.Metric1ScriptError.code == "metric1_script_failed"
     assert errors.Metric1NoOptionsError.status_code == 404
     assert errors.Metric1NoOptionsError.code == "metric1_no_options"
+
+
+def test_check_prereqs_passes_when_goal_and_plan_present(isolated_data_dir, monkeypatch, tmp_path):
+    from api.core import config as cfg
+
+    (isolated_data_dir / "goal.txt").write_text("Web Server A")
+
+    plan_results = tmp_path / "_build_plan" / "results"
+    plan_results.mkdir(parents=True)
+    (plan_results / "optimal_plan.json").write_text("{}")
+    monkeypatch.setattr(cfg, "PLAN_RESULTS_DIR", plan_results)
+
+    import importlib
+    from api.services.acg import metric1_service
+    importlib.reload(metric1_service)
+
+    metric1_service.check_prereqs()
+
+
+def test_check_prereqs_raises_when_goal_missing(isolated_data_dir, monkeypatch, tmp_path):
+    import pytest
+    from api.core import config as cfg, errors
+
+    plan_results = tmp_path / "_build_plan" / "results"
+    plan_results.mkdir(parents=True)
+    (plan_results / "optimal_plan.json").write_text("{}")
+    monkeypatch.setattr(cfg, "PLAN_RESULTS_DIR", plan_results)
+
+    import importlib
+    from api.services.acg import metric1_service
+    importlib.reload(metric1_service)
+
+    with pytest.raises(errors.Metric1PrereqError):
+        metric1_service.check_prereqs()
+
+
+def test_check_prereqs_raises_when_plan_missing(isolated_data_dir, monkeypatch, tmp_path):
+    import pytest
+    from api.core import config as cfg, errors
+
+    (isolated_data_dir / "goal.txt").write_text("Web Server A")
+    monkeypatch.setattr(cfg, "PLAN_RESULTS_DIR", tmp_path / "missing")
+
+    import importlib
+    from api.services.acg import metric1_service
+    importlib.reload(metric1_service)
+
+    with pytest.raises(errors.Metric1PrereqError):
+        metric1_service.check_prereqs()

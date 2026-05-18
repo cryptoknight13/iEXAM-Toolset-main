@@ -1,0 +1,65 @@
+"""Metric 1 pipeline: prepare files, pick heuristic, generate options,
+pick option, stream analyze, read results.
+
+Wraps the existing scripts under Backend/pages/_metric1 and Backend/pages/handler
+via subprocess. No FastAPI imports.
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any, Iterator, Literal
+
+from api.core.config import (
+    DATA_DIR,
+    HANDLER_DIR,
+    METRIC1_DIR,
+    PLAN_RESULTS_DIR,
+    REPO_ROOT,
+)
+from api.core.errors import (
+    InputValidationError,
+    Metric1NoOptionsError,
+    Metric1PrereqError,
+    Metric1ScriptError,
+    NotFoundError,
+)
+
+
+GOAL_FILE = DATA_DIR / "goal.txt"
+PLAN_JSON = PLAN_RESULTS_DIR / "optimal_plan.json"
+
+M1_DATA_DIR = METRIC1_DIR / "data"
+HEURISTIC_FILE = M1_DATA_DIR / "heuristic_option.txt"
+PDDL_OPTIONS = M1_DATA_DIR / "pddl_options.txt"
+PDDL_OPTIONS_NORMALIZED = M1_DATA_DIR / "pddl_options_normalized.txt"
+USER_OPTION = M1_DATA_DIR / "user_selected_option.txt"
+EXPLANATIONS = METRIC1_DIR / "metric1_output" / "results" / "explanations" / "all_explanations.txt"
+CVES_FILE = M1_DATA_DIR / "cves.txt"
+
+STEP_SCRIPTS = [
+    ("solutions", METRIC1_DIR / "build_solutions_domain.py", METRIC1_DIR),
+    ("validation", METRIC1_DIR / "build_validation_file.py", METRIC1_DIR),
+    ("explanations", METRIC1_DIR / "build_llm_for_explanations.py", METRIC1_DIR),
+    ("cves", METRIC1_DIR / "extract_cves.py", METRIC1_DIR),
+]
+
+SUBPROCESS_TIMEOUT = 120
+STDERR_TAIL_BYTES = 4096
+
+
+def check_prereqs() -> None:
+    if not GOAL_FILE.exists() or not GOAL_FILE.read_text(encoding="utf-8").strip():
+        raise Metric1PrereqError(
+            "Pick a goal on the Plan page first",
+            details={"missing": "goal"},
+        )
+    plan_json = PLAN_RESULTS_DIR / "optimal_plan.json"
+    if not plan_json.exists():
+        raise Metric1PrereqError(
+            "Generate an optimal plan first",
+            details={"missing": "optimal_plan"},
+        )
