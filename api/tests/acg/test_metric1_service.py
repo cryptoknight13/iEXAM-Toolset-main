@@ -93,3 +93,38 @@ def test_check_prereqs_raises_when_plan_missing(isolated_data_dir, monkeypatch, 
 
     with pytest.raises(errors.Metric1PrereqError):
         metric1_service.check_prereqs()
+
+
+def test_prepare_invokes_build_files_script(isolated_data_dir, monkeypatch, tmp_path):
+    import subprocess
+    from api.core import config as cfg
+
+    (isolated_data_dir / "goal.txt").write_text("Web Server A")
+    plan_results = tmp_path / "_build_plan" / "results"
+    plan_results.mkdir(parents=True)
+    (plan_results / "optimal_plan.json").write_text("{}")
+    monkeypatch.setattr(cfg, "PLAN_RESULTS_DIR", plan_results)
+
+    handler_dir = tmp_path / "handler"
+    handler_dir.mkdir()
+    (handler_dir / "build_metric1_files.py").write_text("# stub")
+    monkeypatch.setattr(cfg, "HANDLER_DIR", handler_dir)
+
+    import importlib
+    from api.services.acg import metric1_service
+    importlib.reload(metric1_service)
+
+    captured = {}
+
+    def fake_run(cmd, **kwargs):
+        captured["cmd"] = cmd
+        captured["kwargs"] = kwargs
+        return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(metric1_service.subprocess, "run", fake_run)
+
+    metric1_service.prepare()
+
+    assert str(captured["cmd"][1]).endswith("build_metric1_files.py")
+    assert captured["kwargs"]["check"] is False
+    assert captured["kwargs"]["capture_output"] is True

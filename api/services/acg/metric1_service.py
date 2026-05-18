@@ -63,3 +63,49 @@ def check_prereqs() -> None:
             "Generate an optimal plan first",
             details={"missing": "optimal_plan"},
         )
+
+
+def _stderr_tail(stderr: str) -> str:
+    if not stderr:
+        return ""
+    encoded = stderr.encode("utf-8", "replace")
+    return encoded[-STDERR_TAIL_BYTES:].decode("utf-8", "replace")
+
+
+def _run_step(step: str, script: Path, cwd: Path | None = None,
+              extra_pythonpath: bool = False) -> subprocess.CompletedProcess[str]:
+    env = os.environ.copy()
+    if extra_pythonpath:
+        existing = env.get("PYTHONPATH", "")
+        backend = str(REPO_ROOT / "Backend")
+        env["PYTHONPATH"] = f"{backend}{os.pathsep}{existing}" if existing else backend
+    try:
+        proc = subprocess.run(
+            [sys.executable, str(script)],
+            cwd=str(cwd) if cwd else None,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=SUBPROCESS_TIMEOUT,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise Metric1ScriptError(
+            f"Metric 1 step '{step}' timed out after {SUBPROCESS_TIMEOUT}s",
+            details={"step": step, "error": "timeout"},
+        ) from exc
+    if proc.returncode != 0:
+        raise Metric1ScriptError(
+            f"Metric 1 step '{step}' exited {proc.returncode}",
+            details={
+                "step": step,
+                "returncode": proc.returncode,
+                "stderr_tail": _stderr_tail(proc.stderr),
+            },
+        )
+    return proc
+
+
+def prepare() -> None:
+    check_prereqs()
+    _run_step("prepare", HANDLER_DIR / "build_metric1_files.py")
