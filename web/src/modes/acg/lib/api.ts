@@ -17,6 +17,7 @@ import type {
   PlanExplanation,
   PlanResult,
   SlotName,
+  TopKResult,
   UploadResponse,
 } from "./schemas";
 
@@ -103,6 +104,9 @@ export function useGeneratePddl() {
     onSuccess: (res) => {
       qc.setQueryData<DatasetStatus>(DATASET_KEY, res.dataset);
       qc.invalidateQueries({ queryKey: ["acg", "pddl"] });
+      qc.removeQueries({ queryKey: OPTIMAL_PLAN_KEY });
+      qc.removeQueries({ queryKey: TOPK_KEY });
+      qc.removeQueries({ queryKey: TOPK_EXPLANATION_KEY });
     },
   });
 }
@@ -129,6 +133,8 @@ export function useGraph(enabled: boolean) {
 
 const GOALS_KEY = ["acg", "plan", "goals"] as const;
 const OPTIMAL_PLAN_KEY = ["acg", "plan", "optimal"] as const;
+const TOPK_KEY = ["acg", "plan", "topk"] as const;
+const TOPK_EXPLANATION_KEY = ["acg", "plan", "topk", "explanation"] as const;
 
 export function useGoals(enabled: boolean) {
   return useQuery<GoalsList, ApiError>({
@@ -150,6 +156,8 @@ export function useSetGoal() {
     onSuccess: (data) => {
       qc.setQueryData<GoalsList>(GOALS_KEY, data);
       qc.removeQueries({ queryKey: OPTIMAL_PLAN_KEY });
+      qc.removeQueries({ queryKey: TOPK_KEY });
+      qc.removeQueries({ queryKey: TOPK_EXPLANATION_KEY });
     },
   });
 }
@@ -195,6 +203,54 @@ export function useGenerateExplanation() {
       }),
     onSuccess: (exp) => {
       qc.setQueryData<PlanExplanation>(EXPLANATION_KEY, exp);
+    },
+  });
+}
+
+export function useTopK(enabled: boolean) {
+  return useQuery<TopKResult, ApiError>({
+    queryKey: TOPK_KEY,
+    queryFn: () => apiFetch<TopKResult>("/api/acg/plan/topk"),
+    enabled,
+    retry: false,
+  });
+}
+
+export function useRunTopK() {
+  const qc = useQueryClient();
+  return useMutation<TopKResult, ApiError, number>({
+    mutationFn: (k) =>
+      apiFetch<TopKResult>("/api/acg/plan/topk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ k }),
+      }),
+    onSuccess: (result) => {
+      qc.setQueryData<TopKResult>(TOPK_KEY, result);
+      qc.removeQueries({ queryKey: TOPK_EXPLANATION_KEY });
+    },
+  });
+}
+
+export function useTopKExplanation(index: number, enabled: boolean) {
+  return useQuery<PlanExplanation, ApiError>({
+    queryKey: [...TOPK_EXPLANATION_KEY, index],
+    queryFn: () =>
+      apiFetch<PlanExplanation>(`/api/acg/plan/topk/${index}/explain`),
+    enabled,
+    retry: false,
+  });
+}
+
+export function useGenerateTopKExplanation() {
+  const qc = useQueryClient();
+  return useMutation<PlanExplanation, ApiError, number>({
+    mutationFn: (index) =>
+      apiFetch<PlanExplanation>(`/api/acg/plan/topk/${index}/explain`, {
+        method: "POST",
+      }),
+    onSuccess: (exp, index) => {
+      qc.setQueryData<PlanExplanation>([...TOPK_EXPLANATION_KEY, index], exp);
     },
   });
 }

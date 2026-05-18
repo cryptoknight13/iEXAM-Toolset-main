@@ -185,6 +185,28 @@ export interface PlanExplanation {
   cached: boolean;
 }
 
+export interface TopKPlan {
+  index: number;
+  steps: string[];
+  step_count: number;
+  cost: number | null;
+  highlights: PlanHighlights;
+}
+
+export interface TopKResult {
+  goal: string | null;
+  goal_node_id: string | null;
+  k_requested: number;
+  k_returned: number;
+  domain: string | null;
+  problem: string | null;
+  plans: TopKPlan[];
+}
+
+export interface RunTopKRequest {
+  k: number;
+}
+
 /** Run client-side validation. Returns a UI-friendly outcome (no exceptions). */
 export function validateSlotPayload(slot: SlotName, payload: unknown): ValidationOutcome {
   const result = SLOT_SCHEMA[slot].safeParse(payload);
