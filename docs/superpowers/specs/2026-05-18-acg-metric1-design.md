@@ -8,6 +8,10 @@
 
 Port Metric 1 (security configuration change analysis via attack-plan validation) from the legacy `/api/run-metric1-files` … `/api/m1-results` flow to the v2 API and ACG web UI. Behavior mirrors the legacy pipeline 1:1 — same scripts, same heuristic toggle, same option-selection step, same LLM-explained results. New surface area: typed v2 routes under `/api/v2/analyses/local/metric1/...`, an SSE progress stream for the multi-step analysis phase, and a new `Metric1.tsx` page mounted in the ACG mode.
 
+## Relationship to Phase-1 Plan
+
+The phase-1 backend refactor (modular `Server/routes/`, `Server/services/`, `Server/schemas.py`, `Server/errors.py`, `Server/sse.py`, `Server/services/analysis.py`) is not yet implemented — `Server/` currently contains only `main.py`. This spec does **not** require all of phase-1 to land first. Instead it builds the minimal slice of that structure needed for Metric 1 (just the Metric 1 service, its route module, the Pydantic models it needs, a small `ApiError` helper, an `analysis.py` path resolver, and an inline SSE generator). When the rest of phase-1 lands, Metric 1's modules slot into the same locations without renames.
+
 ## Prerequisites
 
 Metric 1 requires both:
@@ -82,11 +86,19 @@ Routes raise `ApiError` → global handler returns the phase-1 envelope `{error:
 
 ```
 Server/
+├── main.py               # existing — include the new router
+├── errors.py             # NEW (minimal) — ApiError + global handler + structured envelope
+├── schemas.py            # NEW — Metric 1 Pydantic models live here for now
 ├── services/
-│   └── metric1.py        # subprocess wrappers, file IO, SSE generator
+│   ├── __init__.py       # NEW
+│   ├── analysis.py       # NEW (minimal) — path resolver for Backend/pages/...
+│   └── metric1.py        # NEW — subprocess wrappers, file IO, SSE generator
 └── routes/
-    └── metric1.py        # FastAPI router + Pydantic validation
+    ├── __init__.py       # NEW
+    └── metric1.py        # NEW — FastAPI router + Pydantic validation
 ```
+
+`errors.py`, `schemas.py`, `services/analysis.py` are intentionally tiny — they hold only what Metric 1 needs today, designed so the full phase-1 refactor can grow them without breaking imports.
 
 ### `Server/services/metric1.py`
 
@@ -106,7 +118,7 @@ All paths derive from `Server/services/analysis.py` resolver (single source of t
 Includes a FastAPI dependency `require_optimal_plan()` shared by every route. Routes:
 - Validate request body via Pydantic schemas in `Server/schemas.py`.
 - Call the corresponding service function.
-- For `/analyze`: return `StreamingResponse(metric1_service.analyze_stream(), media_type="text/event-stream")` using the helpers in `Server/sse.py`.
+- For `/analyze`: return `StreamingResponse(metric1_service.analyze_stream(), media_type="text/event-stream")`. SSE event formatting is inline in `services/metric1.py` (one small helper that yields `event: <name>\ndata: <json>\n\n` strings) — no separate `Server/sse.py` module yet.
 
 No `subprocess`, no direct file IO inside routes.
 
@@ -169,7 +181,14 @@ Transient states (`preparing`, `generating_options`, `saving_option`, `analyzing
 
 ### Tab gating
 
-`web/src/app/AppShell.tsx` (or wherever the ACG nav lives) reads the existing queries and disables/hides the Metric 1 tab when any prerequisite is missing. Hover tooltip explains why.
+Nav lives in `web/src/components/shared/Sidebar.tsx`. Today the Metric 1 entry is hard-coded `disabledReason: "Available after a plan exists"`. This spec changes the Sidebar to compute `disabledReason` from `useDataset` + `useGoals` + `useOptimalPlan`:
+
+- `!pddlReady` → "Available after PDDL is generated on Start"
+- `!currentGoal` → "Pick a goal on the Plan page first"
+- `!optimal.data?.plan` → "Generate an optimal plan first"
+- otherwise → `undefined` (enabled)
+
+Same gating reused for the Metric 2 entry (left untouched if Metric 2 isn't being built here, but the helper is shared).
 
 ### Results rendering
 
@@ -229,8 +248,14 @@ Coverage target: ≥80% on `Server/services/metric1.py` and `Server/routes/metri
 ## File touch list
 
 **New:**
+- `Server/errors.py` (minimal `ApiError` + global handler)
+- `Server/schemas.py` (Metric 1 request/response models)
+- `Server/routes/__init__.py`
 - `Server/routes/metric1.py`
+- `Server/services/__init__.py`
+- `Server/services/analysis.py` (path resolver)
 - `Server/services/metric1.py`
+- `tests/__init__.py`, `tests/conftest.py`
 - `tests/services/test_metric1.py`
 - `tests/routes/test_metric1.py`
 - `web/src/modes/acg/pages/Metric1.tsx`
@@ -239,11 +264,11 @@ Coverage target: ≥80% on `Server/services/metric1.py` and `Server/routes/metri
 - `web/src/modes/acg/components/metric1/OptionsList.tsx`
 - `web/src/modes/acg/components/metric1/AnalysisProgress.tsx`
 - `web/src/modes/acg/components/metric1/ResultsView.tsx`
+- `web/src/modes/acg/components/metric1/__tests__/*.test.tsx`
 
 **Modified:**
-- `Server/main.py` (include `routes.metric1` router; legacy `/api/...metric1...` routes stay until Phase 3 cutover).
-- `Server/schemas.py` (add Metric 1 request/response models).
-- `web/src/modes/acg/lib/schemas.ts`
-- `web/src/modes/acg/lib/api.ts`
-- `web/src/app/Router.tsx` (Metric 1 route)
-- `web/src/app/AppShell.tsx` (tab gating)
+- `Server/main.py` (include `routes.metric1` router and `errors.py` exception handler; legacy `/api/...metric1...` routes stay until Phase 3 cutover).
+- `web/src/modes/acg/lib/schemas.ts` (add Metric 1 Zod types)
+- `web/src/modes/acg/lib/api.ts` (add Metric 1 hooks; extend `useSetGoal` to invalidate `[metric1, *]`)
+- `web/src/app/Router.tsx` (add `metric1` child route)
+- `web/src/components/shared/Sidebar.tsx` (compute `disabledReason` for Metric 1 from dataset/goal/plan state)
