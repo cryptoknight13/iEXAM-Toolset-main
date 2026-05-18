@@ -1,38 +1,32 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Loader2,
-  PlayCircle,
-  Sparkles,
-  Target,
-} from "lucide-react";
+import { AlertTriangle, ArrowLeft, Loader2, Target } from "lucide-react";
 import { GraphPreview } from "@/modes/acg/components/start/GraphPreview";
+import { OptimalPanel } from "@/modes/acg/components/plan/OptimalPanel";
+import { TopKPanel } from "@/modes/acg/components/plan/TopKPanel";
 import {
-  useCachedExplanation,
   useDataset,
-  useGenerateExplanation,
   useGoals,
   useGraph,
   useOptimalPlan,
-  useRunOptimalPlan,
   useSetGoal,
+  useTopK,
 } from "@/modes/acg/lib/api";
-import type { PlanResult } from "@/modes/acg/lib/schemas";
+
+type Tab = "optimal" | "topk";
 
 export default function PlanPage() {
   const dataset = useDataset();
   const pddlReady = dataset.data?.pddl_ready ?? false;
   const goals = useGoals(pddlReady);
   const setGoal = useSetGoal();
-  const lastPlan = useOptimalPlan(pddlReady);
-  const runPlan = useRunOptimalPlan();
   const graph = useGraph(pddlReady);
-  const cachedExplanation = useCachedExplanation(pddlReady);
-  const generateExplanation = useGenerateExplanation();
+  const optimal = useOptimalPlan(pddlReady);
+  const topk = useTopK(pddlReady);
 
   const [selected, setSelected] = useState<string>("");
+  const [tab, setTab] = useState<Tab>("optimal");
+  const [topkSelectedIndex, setTopkSelectedIndex] = useState<number>(0);
 
   useEffect(() => {
     if (goals.data?.current && !selected) {
@@ -42,27 +36,44 @@ export default function PlanPage() {
 
   const items = goals.data?.items ?? [];
   const currentGoal = goals.data?.current ?? null;
-  const planReady = lastPlan.data !== undefined && !lastPlan.isError;
-  const planMatchesGoal = planReady && lastPlan.data!.goal === currentGoal;
 
   const goalNodeId = useMemo(() => {
     if (!currentGoal || !graph.data) return null;
-    return (
-      graph.data.nodes.find((n) => n.label === currentGoal)?.id ?? null
-    );
+    return graph.data.nodes.find((n) => n.label === currentGoal)?.id ?? null;
   }, [currentGoal, graph.data]);
 
   const highlights = useMemo(() => {
-    if (planMatchesGoal && lastPlan.data) {
+    if (tab === "optimal") {
+      const plan = optimal.data;
+      const ready = plan !== undefined && !optimal.isError && plan.goal === currentGoal;
+      if (ready) {
+        return {
+          nodeIds: plan!.highlights.node_ids,
+          edgeIds: plan!.highlights.edge_ids,
+          cveIds: plan!.highlights.cve_ids,
+          goalNodeId: plan!.highlights.goal_node_id ?? goalNodeId,
+        };
+      }
+      return { goalNodeId };
+    }
+    const result = topk.data;
+    const ready =
+      result !== undefined &&
+      !topk.isError &&
+      result.goal === currentGoal &&
+      result.plans.length > 0;
+    if (ready) {
+      const idx = Math.min(topkSelectedIndex, result!.plans.length - 1);
+      const plan = result!.plans[idx];
       return {
-        nodeIds: lastPlan.data.highlights.node_ids,
-        edgeIds: lastPlan.data.highlights.edge_ids,
-        cveIds: lastPlan.data.highlights.cve_ids,
-        goalNodeId: lastPlan.data.highlights.goal_node_id ?? goalNodeId,
+        nodeIds: plan.highlights.node_ids,
+        edgeIds: plan.highlights.edge_ids,
+        cveIds: plan.highlights.cve_ids,
+        goalNodeId: plan.highlights.goal_node_id ?? goalNodeId,
       };
     }
     return { goalNodeId };
-  }, [planMatchesGoal, lastPlan.data, goalNodeId]);
+  }, [tab, optimal.data, optimal.isError, topk.data, topk.isError, topkSelectedIndex, currentGoal, goalNodeId]);
 
   if (!pddlReady) {
     return (
@@ -92,8 +103,8 @@ export default function PlanPage() {
           <h2 className="text-sm font-semibold">Pick a goal</h2>
         </div>
         <p className="text-xs text-muted-foreground">
-          The planner finds the optimal way for the attacker to compromise the
-          selected node. The goal is highlighted in blue on the graph.
+          The planner finds attack paths that compromise the selected node. The
+          goal is highlighted in blue on the graph.
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <select
@@ -133,67 +144,26 @@ export default function PlanPage() {
 
       <GraphPreview enabled highlights={highlights} heightClass="h-[560px]" />
 
-      <section className="rounded-md border bg-card p-4 space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <PlayCircle className="h-4 w-4 text-primary" />
-            <h2 className="text-sm font-semibold">Optimal plan</h2>
-          </div>
-          <button
-            type="button"
-            disabled={!currentGoal || runPlan.isPending}
-            onClick={() => runPlan.mutate()}
-            className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {runPlan.isPending && <Loader2 className="h-3 w-3 animate-spin" />}
-            {planMatchesGoal ? "Re-run planner" : "Run planner"}
-          </button>
-        </div>
-        {!currentGoal && (
-          <p className="text-xs text-muted-foreground">
-            Set a goal above before running the planner.
-          </p>
-        )}
-        {runPlan.error && (
-          <p className="text-xs text-destructive">{runPlan.error.message}</p>
-        )}
-        {planReady && (
-          <PlanView
-            plan={lastPlan.data!}
-            stale={!planMatchesGoal && currentGoal !== null}
-            currentGoal={currentGoal}
-          />
-        )}
-      </section>
+      <div className="border-b border-border">
+        <nav className="flex gap-2" role="tablist">
+          <TabButton active={tab === "optimal"} onClick={() => setTab("optimal")}>
+            Optimal
+          </TabButton>
+          <TabButton active={tab === "topk"} onClick={() => setTab("topk")}>
+            Top-K
+          </TabButton>
+        </nav>
+      </div>
 
-      {planMatchesGoal && (
-        <section className="rounded-md border bg-card p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-primary" />
-              <h2 className="text-sm font-semibold">LLM explanation</h2>
-            </div>
-            <button
-              type="button"
-              disabled={generateExplanation.isPending}
-              onClick={() => generateExplanation.mutate()}
-              className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {generateExplanation.isPending && (
-                <Loader2 className="h-3 w-3 animate-spin" />
-              )}
-              {cachedExplanation.data ? "Regenerate" : "Generate explanation"}
-            </button>
-          </div>
-          <ExplanationView
-            text={generateExplanation.data?.text ?? cachedExplanation.data?.text ?? null}
-            model={
-              generateExplanation.data?.model ?? cachedExplanation.data?.model ?? null
-            }
-            error={generateExplanation.error?.message ?? null}
-            loading={generateExplanation.isPending}
-          />
-        </section>
+      {tab === "optimal" ? (
+        <OptimalPanel pddlReady={pddlReady} currentGoal={currentGoal} />
+      ) : (
+        <TopKPanel
+          pddlReady={pddlReady}
+          currentGoal={currentGoal}
+          selectedIndex={topkSelectedIndex}
+          onSelectedIndexChange={setTopkSelectedIndex}
+        />
       )}
     </div>
   );
@@ -211,107 +181,36 @@ function Header() {
       </Link>
       <h1 className="text-2xl font-semibold tracking-tight">Plan</h1>
       <p className="text-sm text-muted-foreground">
-        Run Fast Downward against the generated PDDL to find the optimal attack
-        path. The attack path is highlighted on the network preview.
+        Run Fast Downward for the single optimal plan, or ForbidIterative for
+        Top-K alternative attack paths. The selected path is highlighted on the
+        network preview.
       </p>
     </header>
   );
 }
 
-function PlanView({
-  plan,
-  stale,
-  currentGoal,
+function TabButton({
+  active,
+  onClick,
+  children,
 }: {
-  plan: PlanResult;
-  stale: boolean;
-  currentGoal: string | null;
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-3">
-      {stale && (
-        <div className="rounded border border-amber-400 bg-amber-50/70 px-3 py-2 text-xs text-amber-900">
-          This plan was generated for{" "}
-          <span className="font-mono">{plan.goal}</span>; current goal is{" "}
-          <span className="font-mono">{currentGoal}</span>. Re-run the planner.
-        </div>
-      )}
-      <div className="flex flex-wrap items-center gap-4 text-xs">
-        <Stat label="Goal" value={plan.goal ?? "—"} mono />
-        <Stat label="Steps" value={String(plan.step_count)} />
-        <Stat label="Cost" value={plan.cost === null ? "—" : String(plan.cost)} />
-        <Stat
-          label="Nodes touched"
-          value={String(plan.highlights.node_ids.length)}
-        />
-        <Stat
-          label="CVEs used"
-          value={String(plan.highlights.cve_ids.length)}
-        />
-      </div>
-      <ol className="rounded border bg-muted/30 p-3 text-[11px] leading-relaxed space-y-1 list-decimal list-inside">
-        {plan.steps.map((s, i) => (
-          <li key={i} className="font-mono break-all">
-            {s}
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
-
-function ExplanationView({
-  text,
-  model,
-  error,
-  loading,
-}: {
-  text: string | null;
-  model: string | null;
-  error: string | null;
-  loading: boolean;
-}) {
-  if (loading) {
-    return (
-      <p className="text-xs text-muted-foreground inline-flex items-center gap-2">
-        <Loader2 className="h-3 w-3 animate-spin" /> Asking the LLM…
-      </p>
-    );
-  }
-  if (error) {
-    return (
-      <div className="rounded border border-amber-400 bg-amber-50/70 px-3 py-2 text-xs text-amber-900">
-        {error}
-      </div>
-    );
-  }
-  if (!text) {
-    return (
-      <p className="text-xs text-muted-foreground">
-        Click <strong>Generate explanation</strong> to ask the LLM to narrate
-        the plan. Requires <code>OPENAI_API_KEY</code> in the server env.
-      </p>
-    );
-  }
-  return (
-    <div className="space-y-2">
-      <div className="rounded border bg-muted/30 p-3 text-sm leading-relaxed whitespace-pre-wrap">
-        {text}
-      </div>
-      {model && (
-        <p className="text-[10px] text-muted-foreground">model: {model}</p>
-      )}
-    </div>
-  );
-}
-
-function Stat({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <div>
-      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-        {label}
-      </div>
-      <div className={mono ? "font-mono text-sm" : "text-sm"}>{value}</div>
-    </div>
+    <button
+      type="button"
+      role="tab"
+      aria-selected={active}
+      onClick={onClick}
+      className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition ${
+        active
+          ? "border-primary text-foreground"
+          : "border-transparent text-muted-foreground hover:text-foreground"
+      }`}
+    >
+      {children}
+    </button>
   );
 }
