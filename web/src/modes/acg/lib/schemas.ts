@@ -221,3 +221,37 @@ export function validateSlotPayload(slot: SlotName, payload: unknown): Validatio
     message: `${first.message}${path}`,
   };
 }
+
+export const Metric1OptionSchema = z.object({
+  label: z.string(),
+  raw: z.string(),
+});
+export type Metric1Option = z.infer<typeof Metric1OptionSchema>;
+
+export const Metric1OptionsResponseSchema = z.object({
+  options: z.array(Metric1OptionSchema),
+});
+export type Metric1OptionsResponse = z.infer<typeof Metric1OptionsResponseSchema>;
+
+export const Metric1ResultsSchema = z.object({
+  explanation: z.string(),
+  cves: z.array(z.string()),
+});
+export type Metric1Results = z.infer<typeof Metric1ResultsSchema>;
+
+export const Metric1PrepareResponseSchema = z.object({ ready: z.boolean() });
+export type Metric1PrepareResponse = z.infer<typeof Metric1PrepareResponseSchema>;
+
+export const Metric1SavedResponseSchema = z.object({ saved: z.boolean() });
+export type Metric1SavedResponse = z.infer<typeof Metric1SavedResponseSchema>;
+
+export type Metric1Step = "solutions" | "validation" | "explanations" | "cves";
+export type Metric1StepStatus = "started" | "completed" | "error";
+
+export interface Metric1StepEvent {
+  step: Metric1Step;
+  status: Metric1StepStatus;
+  returncode?: number | null;
+  stderr_tail?: string;
+  error?: string | null;
+}
