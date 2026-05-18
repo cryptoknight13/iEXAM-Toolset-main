@@ -128,3 +128,39 @@ def test_prepare_invokes_build_files_script(isolated_data_dir, monkeypatch, tmp_
     assert str(captured["cmd"][1]).endswith("build_metric1_files.py")
     assert captured["kwargs"]["check"] is False
     assert captured["kwargs"]["capture_output"] is True
+
+
+def test_set_heuristic_writes_1_for_without(isolated_data_dir, monkeypatch, tmp_path):
+    from api.core import config as cfg
+    m1 = tmp_path / "_metric1"
+    (m1 / "data").mkdir(parents=True)
+    monkeypatch.setattr(cfg, "METRIC1_DIR", m1)
+
+    import importlib
+    from api.services.acg import metric1_service
+    importlib.reload(metric1_service)
+
+    metric1_service.set_heuristic("without")
+    assert metric1_service.HEURISTIC_FILE.read_text() == "1"
+
+
+def test_set_heuristic_writes_2_for_with(isolated_data_dir, monkeypatch, tmp_path):
+    from api.core import config as cfg
+    m1 = tmp_path / "_metric1"
+    (m1 / "data").mkdir(parents=True)
+    monkeypatch.setattr(cfg, "METRIC1_DIR", m1)
+
+    import importlib
+    from api.services.acg import metric1_service
+    importlib.reload(metric1_service)
+
+    metric1_service.set_heuristic("with")
+    assert metric1_service.HEURISTIC_FILE.read_text() == "2"
+
+
+def test_set_heuristic_rejects_unknown_choice(isolated_data_dir):
+    import pytest
+    from api.core import errors
+    from api.services.acg import metric1_service
+    with pytest.raises(errors.InputValidationError):
+        metric1_service.set_heuristic("maybe")  # type: ignore[arg-type]

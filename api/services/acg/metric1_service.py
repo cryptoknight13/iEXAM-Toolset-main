@@ -109,3 +109,13 @@ def _run_step(step: str, script: Path, cwd: Path | None = None,
 def prepare() -> None:
     check_prereqs()
     _run_step("prepare", HANDLER_DIR / "build_metric1_files.py")
+
+
+def set_heuristic(choice: Literal["with", "without"]) -> None:
+    if choice not in ("with", "without"):
+        raise InputValidationError(
+            f"Unknown heuristic choice: {choice!r}",
+            details={"choice": choice},
+        )
+    HEURISTIC_FILE.parent.mkdir(parents=True, exist_ok=True)
+    HEURISTIC_FILE.write_text("2" if choice == "with" else "1")
