@@ -165,9 +165,85 @@ def get_cached_explanation() -> dict | None:
     return {"text": payload["text"], "model": payload.get("model"), "cached": True}
 
 
+def _topk_cache_path(index: int):
+    from api.services.acg import topk_service
+    return topk_service.EXPLANATIONS_DIR / f"plan_{index}.json"
+
+
+def _resolve_topk_plan(index: int) -> dict:
+    from api.services.acg import topk_service
+    topk = topk_service.get_last_topk()
+    if topk is None:
+        raise NotFoundError("Run Top-K first")
+    plans = topk.get("plans") or []
+    if index < 0 or index >= len(plans):
+        raise NotFoundError(
+            f"Plan index {index} out of range", details={"k_returned": len(plans)}
+        )
+    plan = dict(plans[index])
+    # _build_prompt expects top-level goal/cost/step_count/steps/highlights.cve_ids.
+    plan.setdefault("goal", topk.get("goal"))
+    return plan
+
+
 def generate_topk_explanation(index: int, force: bool = False) -> dict:
-    raise NotImplementedError("Implemented in Task 8")
+    plan = _resolve_topk_plan(index)
+    cache_path = _topk_cache_path(index)
+
+    if not force and cache_path.exists():
+        try:
+            payload = json.loads(cache_path.read_text(encoding="utf-8"))
+            if payload.get("goal") == plan.get("goal") and payload.get("text"):
+                return {
+                    "text": payload["text"],
+                    "model": payload.get("model"),
+                    "cached": True,
+                }
+        except (json.JSONDecodeError, OSError):
+            pass
+
+    base_url, model, api_key = _resolve_credentials()
+
+    try:
+        from openai import OpenAI  # type: ignore
+    except ImportError as exc:
+        raise InputValidationError("openai package not installed") from exc
+
+    client = OpenAI(base_url=base_url, api_key=api_key)
+    prompt = _build_prompt(plan)
+    text, reasoning = _stream_completion(client, model, prompt)
+    if not text:
+        raise InputValidationError("LLM returned an empty response")
+
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    cache_path.write_text(
+        json.dumps(
+            {
+                "goal": plan.get("goal"),
+                "index": index,
+                "model": model,
+                "text": text,
+                "reasoning": reasoning,
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    return {"text": text, "model": model, "cached": False}
 
 
 def get_cached_topk_explanation(index: int) -> dict | None:
-    return None
+    try:
+        plan = _resolve_topk_plan(index)
+    except NotFoundError:
+        return None
+    cache_path = _topk_cache_path(index)
+    if not cache_path.exists():
+        return None
+    try:
+        payload = json.loads(cache_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return None
+    if payload.get("goal") != plan.get("goal") or not payload.get("text"):
+        return None
+    return {"text": payload["text"], "model": payload.get("model"), "cached": True}
