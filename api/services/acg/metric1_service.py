@@ -119,3 +119,37 @@ def set_heuristic(choice: Literal["with", "without"]) -> None:
         )
     HEURISTIC_FILE.parent.mkdir(parents=True, exist_ok=True)
     HEURISTIC_FILE.write_text("2" if choice == "with" else "1")
+
+
+def generate_options() -> list[dict[str, str]]:
+    check_prereqs()
+    _run_step(
+        "options_main",
+        METRIC1_DIR / "build_metric1_main.py",
+        cwd=METRIC1_DIR,
+        extra_pythonpath=True,
+    )
+    _run_step("options_normalize", HANDLER_DIR / "pddl_option_m1.py")
+
+    raw_lines = [
+        line.strip()
+        for line in PDDL_OPTIONS.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ] if PDDL_OPTIONS.exists() else []
+    norm_lines = [
+        line.strip()
+        for line in PDDL_OPTIONS_NORMALIZED.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ] if PDDL_OPTIONS_NORMALIZED.exists() else []
+
+    if not raw_lines:
+        raise Metric1NoOptionsError(
+            "Options generation produced no options",
+            details={"raw_count": 0, "normalized_count": len(norm_lines)},
+        )
+
+    pairs: list[dict[str, str]] = []
+    for idx, raw in enumerate(raw_lines):
+        label = norm_lines[idx] if idx < len(norm_lines) else f"Option {idx + 1}"
+        pairs.append({"label": label, "raw": raw})
+    return pairs

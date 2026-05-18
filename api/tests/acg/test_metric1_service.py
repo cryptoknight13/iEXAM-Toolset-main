@@ -164,3 +164,74 @@ def test_set_heuristic_rejects_unknown_choice(isolated_data_dir):
     from api.services.acg import metric1_service
     with pytest.raises(errors.InputValidationError):
         metric1_service.set_heuristic("maybe")  # type: ignore[arg-type]
+
+
+def test_generate_options_parses_normalized_and_raw_pairs(isolated_data_dir, monkeypatch, tmp_path):
+    import subprocess
+    from api.core import config as cfg
+    m1 = tmp_path / "_metric1"
+    (m1 / "data").mkdir(parents=True)
+    handler = tmp_path / "handler"
+    handler.mkdir()
+    monkeypatch.setattr(cfg, "METRIC1_DIR", m1)
+    monkeypatch.setattr(cfg, "HANDLER_DIR", handler)
+
+    (isolated_data_dir / "goal.txt").write_text("Web Server A")
+    plan_results = tmp_path / "_build_plan" / "results"
+    plan_results.mkdir(parents=True)
+    (plan_results / "optimal_plan.json").write_text("{}")
+    monkeypatch.setattr(cfg, "PLAN_RESULTS_DIR", plan_results)
+
+    import importlib
+    from api.services.acg import metric1_service
+    importlib.reload(metric1_service)
+
+    raw = "{'has-initial-state-has-n6-driver-1-dot-1 request-handling'}\n{'has-initial-state-has-n7-system-2 db-engine'}\n"
+    norm = "Option 1: Make a change in request handling\nOption 2: Make a change in db engine\n"
+
+    def fake_run(cmd, **kwargs):
+        path = str(cmd[1])
+        if path.endswith("build_metric1_main.py"):
+            (m1 / "data" / "pddl_options.txt").write_text(raw)
+        elif path.endswith("pddl_option_m1.py"):
+            (m1 / "data" / "pddl_options_normalized.txt").write_text(norm)
+        return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(metric1_service.subprocess, "run", fake_run)
+
+    options = metric1_service.generate_options()
+    assert len(options) == 2
+    assert options[0]["label"] == "Option 1: Make a change in request handling"
+    assert options[0]["raw"].startswith("{'has-initial-state-has-n6-driver")
+    assert options[1]["label"] == "Option 2: Make a change in db engine"
+
+
+def test_generate_options_empty_raises_no_options(isolated_data_dir, monkeypatch, tmp_path):
+    import pytest
+    import subprocess
+    from api.core import config as cfg, errors
+    m1 = tmp_path / "_metric1"
+    (m1 / "data").mkdir(parents=True)
+    handler = tmp_path / "handler"
+    handler.mkdir()
+    monkeypatch.setattr(cfg, "METRIC1_DIR", m1)
+    monkeypatch.setattr(cfg, "HANDLER_DIR", handler)
+    (isolated_data_dir / "goal.txt").write_text("Web Server A")
+    plan_results = tmp_path / "_build_plan" / "results"
+    plan_results.mkdir(parents=True)
+    (plan_results / "optimal_plan.json").write_text("{}")
+    monkeypatch.setattr(cfg, "PLAN_RESULTS_DIR", plan_results)
+
+    import importlib
+    from api.services.acg import metric1_service
+    importlib.reload(metric1_service)
+
+    def fake_run(cmd, **kwargs):
+        (m1 / "data" / "pddl_options.txt").write_text("")
+        (m1 / "data" / "pddl_options_normalized.txt").write_text("")
+        return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(metric1_service.subprocess, "run", fake_run)
+
+    with pytest.raises(errors.Metric1NoOptionsError):
+        metric1_service.generate_options()
