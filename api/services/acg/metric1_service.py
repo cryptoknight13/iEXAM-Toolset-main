@@ -200,3 +200,17 @@ def analyze_stream() -> Iterator[str]:
             return
         yield _sse("step", {"step": step, "status": "completed"})
     yield _sse("done", {"done": True})
+
+
+def read_results() -> dict[str, Any]:
+    if not EXPLANATIONS.exists():
+        raise NotFoundError("No Metric 1 results yet")
+    explanation = EXPLANATIONS.read_text(encoding="utf-8").strip()
+    cves: list[str] = []
+    if CVES_FILE.exists():
+        cves = [
+            line.strip()
+            for line in CVES_FILE.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+    return {"explanation": explanation, "cves": cves}

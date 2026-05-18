@@ -332,3 +332,37 @@ def test_analyze_stream_emits_error_event_and_stops_on_failure(isolated_data_dir
     assert any('"step": "validation"' in c and '"status": "error"' in c for c in chunks)
     assert not any('"step": "explanations"' in c for c in chunks)
     assert not any("event: done" in c for c in chunks)
+
+
+def test_read_results_parses_explanation_and_cves(isolated_data_dir, monkeypatch, tmp_path):
+    from api.core import config as cfg
+    m1 = tmp_path / "_metric1"
+    explanations_dir = m1 / "metric1_output" / "results" / "explanations"
+    explanations_dir.mkdir(parents=True)
+    (explanations_dir / "all_explanations.txt").write_text("Explanation body")
+    (m1 / "data").mkdir(parents=True)
+    (m1 / "data" / "cves.txt").write_text("CVE-2024-0001\nCVE-2024-0002\n\n")
+    monkeypatch.setattr(cfg, "METRIC1_DIR", m1)
+
+    import importlib
+    from api.services.acg import metric1_service
+    importlib.reload(metric1_service)
+
+    out = metric1_service.read_results()
+    assert out["explanation"] == "Explanation body"
+    assert out["cves"] == ["CVE-2024-0001", "CVE-2024-0002"]
+
+
+def test_read_results_raises_when_explanation_missing(isolated_data_dir, monkeypatch, tmp_path):
+    import pytest
+    from api.core import config as cfg, errors
+    m1 = tmp_path / "_metric1"
+    (m1 / "data").mkdir(parents=True)
+    monkeypatch.setattr(cfg, "METRIC1_DIR", m1)
+
+    import importlib
+    from api.services.acg import metric1_service
+    importlib.reload(metric1_service)
+
+    with pytest.raises(errors.NotFoundError):
+        metric1_service.read_results()
