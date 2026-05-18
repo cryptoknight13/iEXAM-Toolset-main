@@ -40,6 +40,27 @@ class NotFoundError(ApiException):
     code = "not_found"
 
 
+class Metric1PrereqError(ApiException):
+    """Metric 1 needs a saved goal and an optimal plan first."""
+
+    status_code = 409
+    code = "metric1_prereq_missing"
+
+
+class Metric1ScriptError(ApiException):
+    """A Metric 1 subprocess returned a nonzero exit code or timed out."""
+
+    status_code = 500
+    code = "metric1_script_failed"
+
+
+class Metric1NoOptionsError(ApiException):
+    """The options-generation script produced an empty pddl_options.txt."""
+
+    status_code = 404
+    code = "metric1_no_options"
+
+
 def _error_body(code: str, message: str, details: Any | None = None) -> dict[str, Any]:
     return {"error": {"code": code, "message": message, "details": details}}
 
