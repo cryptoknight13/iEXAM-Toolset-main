@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, ArrowLeft, Loader2, Target } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, BarChart3, GaugeCircle, Loader2, Target } from "lucide-react";
 import { GraphPreview } from "@/modes/acg/components/start/GraphPreview";
 import { OptimalPanel } from "@/modes/acg/components/plan/OptimalPanel";
 import { TopKPanel } from "@/modes/acg/components/plan/TopKPanel";
@@ -165,7 +165,76 @@ export default function PlanPage() {
           onSelectedIndexChange={setTopkSelectedIndex}
         />
       )}
+
+      <MetricNav
+        metric1Disabled={
+          !currentGoal
+            ? "Pick a goal first"
+            : (optimal.data?.steps?.length ?? 0) === 0
+              ? "Generate an optimal plan first"
+              : undefined
+        }
+      />
     </div>
+  );
+}
+
+function MetricNav({ metric1Disabled }: { metric1Disabled?: string }) {
+  return (
+    <section className="rounded-md border bg-card p-4 space-y-3">
+      <h2 className="text-sm font-semibold">Next: evaluate security metrics</h2>
+      <div className="flex flex-wrap gap-3">
+        <MetricLink
+          to="/acg/metric1"
+          label="Metric 1"
+          icon={GaugeCircle}
+          disabledReason={metric1Disabled}
+        />
+        <MetricLink
+          to="/acg/metric2"
+          label="Metric 2"
+          icon={BarChart3}
+          disabledReason="Metric 2 not yet available"
+        />
+      </div>
+    </section>
+  );
+}
+
+function MetricLink({
+  to,
+  label,
+  icon: Icon,
+  disabledReason,
+}: {
+  to: string;
+  label: string;
+  icon: typeof GaugeCircle;
+  disabledReason?: string;
+}) {
+  if (disabledReason) {
+    return (
+      <div
+        role="link"
+        aria-disabled="true"
+        title={disabledReason}
+        className="inline-flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm font-medium text-muted-foreground opacity-60 cursor-not-allowed"
+      >
+        <Icon className="h-4 w-4" />
+        <span>{label}</span>
+        <ArrowRight className="h-3 w-3" />
+      </div>
+    );
+  }
+  return (
+    <Link
+      to={to}
+      className="inline-flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm font-medium hover:bg-muted"
+    >
+      <Icon className="h-4 w-4" />
+      <span>{label}</span>
+      <ArrowRight className="h-3 w-3" />
+    </Link>
   );
 }
 
