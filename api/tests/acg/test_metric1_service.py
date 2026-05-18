@@ -9,6 +9,33 @@ def test_config_has_metric1_and_handler_dirs():
     assert cfg.METRIC1_DIR.parent == cfg.HANDLER_DIR.parent
 
 
+def test_metric1_schemas_validate_request_bodies():
+    import pytest
+    from pydantic import ValidationError
+    from api.schemas.acg.metric1 import (
+        OptionsResponse,
+        PrepareResponse,
+        ResultsResponse,
+        SavedResponse,
+        SetHeuristicRequest,
+        SetOptionRequest,
+    )
+
+    SetHeuristicRequest(choice="with")
+    SetHeuristicRequest(choice="without")
+    with pytest.raises(ValidationError):
+        SetHeuristicRequest(choice="maybe")  # type: ignore[arg-type]
+
+    SetOptionRequest(raw="{'foo bar'}")
+    with pytest.raises(ValidationError):
+        SetOptionRequest(raw="")
+
+    PrepareResponse(ready=True)
+    SavedResponse(saved=True)
+    OptionsResponse(options=[{"label": "Option 1: …", "raw": "{'foo'}"}])
+    ResultsResponse(explanation="hello", cves=["CVE-2024-0001"])
+
+
 def test_metric1_error_classes_present():
     from api.core import errors
     assert errors.Metric1PrereqError.status_code == 409
