@@ -206,6 +206,32 @@ class PlanExplanation(BaseModel):
     cached: bool = False
 
 
+class TopKPlan(BaseModel):
+    """One plan in a Top-K enumeration."""
+
+    index: int
+    steps: list[str]
+    step_count: int
+    cost: Optional[int] = None
+    highlights: PlanHighlights = Field(default_factory=PlanHighlights)
+
+
+class TopKResult(BaseModel):
+    """Top-K planner output returned by POST/GET /api/acg/plan/topk."""
+
+    goal: Optional[str] = None
+    goal_node_id: Optional[str] = None
+    k_requested: int
+    k_returned: int
+    domain: Optional[str] = None
+    problem: Optional[str] = None
+    plans: list[TopKPlan] = Field(default_factory=list)
+
+
+class RunTopKRequest(BaseModel):
+    k: int = Field(default=2, ge=1, le=10)
+
+
 class GoalsList(BaseModel):
     items: list[str]
     current: Optional[str] = None
