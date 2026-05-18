@@ -153,3 +153,26 @@ def generate_options() -> list[dict[str, str]]:
         label = norm_lines[idx] if idx < len(norm_lines) else f"Option {idx + 1}"
         pairs.append({"label": label, "raw": raw})
     return pairs
+
+
+def set_option(raw: str) -> None:
+    raw = raw.strip()
+    if not raw:
+        raise InputValidationError("raw option is empty")
+    if not PDDL_OPTIONS.exists():
+        raise InputValidationError(
+            "No options have been generated yet",
+            details={"hint": "Call generate_options first"},
+        )
+    valid = {
+        line.strip()
+        for line in PDDL_OPTIONS.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    }
+    if raw not in valid:
+        raise InputValidationError(
+            "Selected option is not one of the generated options",
+            details={"raw": raw},
+        )
+    USER_OPTION.parent.mkdir(parents=True, exist_ok=True)
+    USER_OPTION.write_text(raw, encoding="utf-8")

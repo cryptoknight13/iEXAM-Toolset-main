@@ -235,3 +235,34 @@ def test_generate_options_empty_raises_no_options(isolated_data_dir, monkeypatch
 
     with pytest.raises(errors.Metric1NoOptionsError):
         metric1_service.generate_options()
+
+
+def test_set_option_writes_when_raw_present(isolated_data_dir, monkeypatch, tmp_path):
+    from api.core import config as cfg
+    m1 = tmp_path / "_metric1"
+    (m1 / "data").mkdir(parents=True)
+    monkeypatch.setattr(cfg, "METRIC1_DIR", m1)
+
+    import importlib
+    from api.services.acg import metric1_service
+    importlib.reload(metric1_service)
+    metric1_service.PDDL_OPTIONS.write_text("{'a'}\n{'b'}\n")
+
+    metric1_service.set_option("{'b'}")
+    assert metric1_service.USER_OPTION.read_text() == "{'b'}"
+
+
+def test_set_option_rejects_raw_not_in_file(isolated_data_dir, monkeypatch, tmp_path):
+    import pytest
+    from api.core import config as cfg, errors
+    m1 = tmp_path / "_metric1"
+    (m1 / "data").mkdir(parents=True)
+    monkeypatch.setattr(cfg, "METRIC1_DIR", m1)
+
+    import importlib
+    from api.services.acg import metric1_service
+    importlib.reload(metric1_service)
+    metric1_service.PDDL_OPTIONS.write_text("{'a'}\n{'b'}\n")
+
+    with pytest.raises(errors.InputValidationError):
+        metric1_service.set_option("{'nope'}")
