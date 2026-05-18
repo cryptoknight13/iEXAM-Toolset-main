@@ -131,6 +131,7 @@ def set_goal(target_name: str) -> str:
     # Stale plan no longer matches new goal.
     PLAN_TXT.unlink(missing_ok=True)
     PLAN_JSON.unlink(missing_ok=True)
+    _clear_topk_safely()
     return target_name
 
 
@@ -140,6 +141,7 @@ def clear_goal() -> None:
     PLAN_TXT.unlink(missing_ok=True)
     PLAN_JSON.unlink(missing_ok=True)
     EXPLANATION_FILE.unlink(missing_ok=True)
+    _clear_topk_safely()
 
 
 # ---------- Optimal plan ----------
@@ -333,3 +335,13 @@ def get_last_plan() -> dict | None:
 
 def plan_exists() -> bool:
     return PLAN_JSON.exists() and PLAN_TXT.exists()
+
+
+def _clear_topk_safely() -> None:
+    """Local import avoids a circular dependency: topk_service imports plan_service."""
+    try:
+        from api.services.acg import topk_service
+        topk_service.clear_topk()
+    except Exception:
+        # Don't let a topk cleanup failure mask the primary operation.
+        pass
