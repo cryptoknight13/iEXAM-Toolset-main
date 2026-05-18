@@ -176,3 +176,27 @@ def set_option(raw: str) -> None:
         )
     USER_OPTION.parent.mkdir(parents=True, exist_ok=True)
     USER_OPTION.write_text(raw, encoding="utf-8")
+
+
+def _sse(event: str, data: dict[str, Any]) -> str:
+    return f"event: {event}\ndata: {json.dumps(data)}\n\n"
+
+
+def analyze_stream() -> Iterator[str]:
+    check_prereqs()
+    for step, script, cwd in STEP_SCRIPTS:
+        yield _sse("step", {"step": step, "status": "started"})
+        try:
+            _run_step(step, script, cwd=cwd, extra_pythonpath=True)
+        except Metric1ScriptError as exc:
+            details = exc.details or {}
+            yield _sse("step", {
+                "step": step,
+                "status": "error",
+                "returncode": details.get("returncode"),
+                "stderr_tail": details.get("stderr_tail", ""),
+                "error": details.get("error"),
+            })
+            return
+        yield _sse("step", {"step": step, "status": "completed"})
+    yield _sse("done", {"done": True})

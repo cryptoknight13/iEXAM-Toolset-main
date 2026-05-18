@@ -266,3 +266,69 @@ def test_set_option_rejects_raw_not_in_file(isolated_data_dir, monkeypatch, tmp_
 
     with pytest.raises(errors.InputValidationError):
         metric1_service.set_option("{'nope'}")
+
+
+def test_analyze_stream_yields_started_completed_per_step(isolated_data_dir, monkeypatch, tmp_path):
+    import subprocess
+    from api.core import config as cfg
+    m1 = tmp_path / "_metric1"
+    (m1 / "data").mkdir(parents=True)
+    handler = tmp_path / "handler"
+    handler.mkdir()
+    monkeypatch.setattr(cfg, "METRIC1_DIR", m1)
+    monkeypatch.setattr(cfg, "HANDLER_DIR", handler)
+    (isolated_data_dir / "goal.txt").write_text("g")
+    plan_results = tmp_path / "_build_plan" / "results"
+    plan_results.mkdir(parents=True)
+    (plan_results / "optimal_plan.json").write_text("{}")
+    monkeypatch.setattr(cfg, "PLAN_RESULTS_DIR", plan_results)
+
+    import importlib
+    from api.services.acg import metric1_service
+    importlib.reload(metric1_service)
+
+    def fake_run(cmd, **kwargs):
+        return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="", stderr="")
+    monkeypatch.setattr(metric1_service.subprocess, "run", fake_run)
+
+    chunks = list(metric1_service.analyze_stream())
+    assert len(chunks) == 9
+    assert "event: step" in chunks[0]
+    assert '"step": "solutions"' in chunks[0]
+    assert '"status": "started"' in chunks[0]
+    assert '"status": "completed"' in chunks[1]
+    assert "event: done" in chunks[-1]
+
+
+def test_analyze_stream_emits_error_event_and_stops_on_failure(isolated_data_dir, monkeypatch, tmp_path):
+    import subprocess
+    from api.core import config as cfg
+    m1 = tmp_path / "_metric1"
+    (m1 / "data").mkdir(parents=True)
+    handler = tmp_path / "handler"
+    handler.mkdir()
+    monkeypatch.setattr(cfg, "METRIC1_DIR", m1)
+    monkeypatch.setattr(cfg, "HANDLER_DIR", handler)
+    (isolated_data_dir / "goal.txt").write_text("g")
+    plan_results = tmp_path / "_build_plan" / "results"
+    plan_results.mkdir(parents=True)
+    (plan_results / "optimal_plan.json").write_text("{}")
+    monkeypatch.setattr(cfg, "PLAN_RESULTS_DIR", plan_results)
+
+    import importlib
+    from api.services.acg import metric1_service
+    importlib.reload(metric1_service)
+
+    call_counter = {"n": 0}
+
+    def fake_run(cmd, **kwargs):
+        call_counter["n"] += 1
+        if call_counter["n"] == 2:
+            return subprocess.CompletedProcess(args=cmd, returncode=1, stdout="", stderr="boom")
+        return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="", stderr="")
+    monkeypatch.setattr(metric1_service.subprocess, "run", fake_run)
+
+    chunks = list(metric1_service.analyze_stream())
+    assert any('"step": "validation"' in c and '"status": "error"' in c for c in chunks)
+    assert not any('"step": "explanations"' in c for c in chunks)
+    assert not any("event: done" in c for c in chunks)
