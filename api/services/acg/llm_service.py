@@ -163,3 +163,11 @@ def get_cached_explanation() -> dict | None:
     if payload.get("goal") != plan.get("goal") or not payload.get("text"):
         return None
     return {"text": payload["text"], "model": payload.get("model"), "cached": True}
+
+
+def generate_topk_explanation(index: int, force: bool = False) -> dict:
+    raise NotImplementedError("Implemented in Task 8")
+
+
+def get_cached_topk_explanation(index: int) -> dict | None:
+    return None

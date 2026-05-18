@@ -8,9 +8,11 @@ from api.schemas.acg.start import (
     GoalsList,
     PlanExplanation,
     PlanResult,
+    RunTopKRequest,
     SetGoalRequest,
+    TopKResult,
 )
-from api.services.acg import llm_service, plan_service
+from api.services.acg import llm_service, plan_service, topk_service
 
 router = APIRouter(prefix="/api/acg/plan", tags=["acg-plan"])
 
@@ -49,4 +51,30 @@ def get_explanation() -> PlanExplanation:
     cached = llm_service.get_cached_explanation()
     if cached is None:
         raise NotFoundError("No explanation cached for the current plan")
+    return PlanExplanation(**cached)
+
+
+@router.post("/topk", response_model=TopKResult)
+def run_topk(body: RunTopKRequest) -> TopKResult:
+    return TopKResult(**topk_service.run_topk(body.k))
+
+
+@router.get("/topk", response_model=TopKResult)
+def last_topk() -> TopKResult:
+    result = topk_service.get_last_topk()
+    if result is None:
+        raise NotFoundError("No Top-K plans have been generated yet")
+    return TopKResult(**result)
+
+
+@router.post("/topk/{index}/explain", response_model=PlanExplanation)
+def explain_topk(index: int) -> PlanExplanation:
+    return PlanExplanation(**llm_service.generate_topk_explanation(index, force=False))
+
+
+@router.get("/topk/{index}/explain", response_model=PlanExplanation)
+def get_topk_explanation(index: int) -> PlanExplanation:
+    cached = llm_service.get_cached_topk_explanation(index)
+    if cached is None:
+        raise NotFoundError("No explanation cached for this plan")
     return PlanExplanation(**cached)
