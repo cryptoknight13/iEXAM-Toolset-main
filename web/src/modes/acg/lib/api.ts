@@ -158,6 +158,7 @@ export function useSetGoal() {
       qc.removeQueries({ queryKey: OPTIMAL_PLAN_KEY });
       qc.removeQueries({ queryKey: TOPK_KEY });
       qc.removeQueries({ queryKey: TOPK_EXPLANATION_KEY });
+      qc.removeQueries({ queryKey: ["acg", "metric1"] });
     },
   });
 }
@@ -252,5 +253,85 @@ export function useGenerateTopKExplanation() {
     onSuccess: (exp, index) => {
       qc.setQueryData<PlanExplanation>([...TOPK_EXPLANATION_KEY, index], exp);
     },
+  });
+}
+
+const METRIC1_OPTIONS_KEY = ["acg", "metric1", "options"] as const;
+const METRIC1_RESULTS_KEY = ["acg", "metric1", "results"] as const;
+
+export function usePrepareM1() {
+  const qc = useQueryClient();
+  return useMutation<{ ready: boolean }, ApiError, void>({
+    mutationFn: () =>
+      apiFetch<{ ready: boolean }>("/api/acg/metric1/prepare", { method: "POST" }),
+    onSuccess: () => {
+      qc.removeQueries({ queryKey: METRIC1_OPTIONS_KEY });
+      qc.removeQueries({ queryKey: METRIC1_RESULTS_KEY });
+    },
+  });
+}
+
+export function useSetHeuristicM1() {
+  const qc = useQueryClient();
+  return useMutation<{ saved: boolean }, ApiError, "with" | "without">({
+    mutationFn: (choice) =>
+      apiFetch<{ saved: boolean }>("/api/acg/metric1/heuristic", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ choice }),
+      }),
+    onSuccess: () => {
+      qc.removeQueries({ queryKey: METRIC1_OPTIONS_KEY });
+      qc.removeQueries({ queryKey: METRIC1_RESULTS_KEY });
+    },
+  });
+}
+
+export function useGenerateM1Options() {
+  const qc = useQueryClient();
+  return useMutation<{ options: { label: string; raw: string }[] }, ApiError, void>({
+    mutationFn: () =>
+      apiFetch<{ options: { label: string; raw: string }[] }>(
+        "/api/acg/metric1/options",
+        { method: "POST" },
+      ),
+    onSuccess: (data) => {
+      qc.setQueryData(METRIC1_OPTIONS_KEY, data);
+    },
+  });
+}
+
+export function useM1Options() {
+  return useQuery<{ options: { label: string; raw: string }[] }, ApiError>({
+    queryKey: METRIC1_OPTIONS_KEY,
+    queryFn: () =>
+      apiFetch<{ options: { label: string; raw: string }[] }>(
+        "/api/acg/metric1/options",
+        { method: "POST" },
+      ),
+    enabled: false,
+  });
+}
+
+export function useSetM1Option() {
+  return useMutation<{ saved: boolean }, ApiError, string>({
+    mutationFn: (raw) =>
+      apiFetch<{ saved: boolean }>("/api/acg/metric1/option", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ raw }),
+      }),
+  });
+}
+
+export function useM1Results(enabled: boolean) {
+  return useQuery<{ explanation: string; cves: string[] }, ApiError>({
+    queryKey: METRIC1_RESULTS_KEY,
+    queryFn: () =>
+      apiFetch<{ explanation: string; cves: string[] }>(
+        "/api/acg/metric1/results",
+      ),
+    enabled,
+    retry: false,
   });
 }
