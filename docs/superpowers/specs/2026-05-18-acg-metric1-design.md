@@ -8,9 +8,20 @@
 
 Port Metric 1 (security configuration change analysis via attack-plan validation) from the legacy `/api/run-metric1-files` … `/api/m1-results` flow to the v2 API and ACG web UI. Behavior mirrors the legacy pipeline 1:1 — same scripts, same heuristic toggle, same option-selection step, same LLM-explained results. New surface area: typed v2 routes under `/api/v2/analyses/local/metric1/...`, an SSE progress stream for the multi-step analysis phase, and a new `Metric1.tsx` page mounted in the ACG mode.
 
-## Relationship to Phase-1 Plan
+## Relationship to Existing v2 Backend
 
-The phase-1 backend refactor (modular `Server/routes/`, `Server/services/`, `Server/schemas.py`, `Server/errors.py`, `Server/sse.py`, `Server/services/analysis.py`) is not yet implemented — `Server/` currently contains only `main.py`. This spec does **not** require all of phase-1 to land first. Instead it builds the minimal slice of that structure needed for Metric 1 (just the Metric 1 service, its route module, the Pydantic models it needs, a small `ApiError` helper, an `analysis.py` path resolver, and an inline SSE generator). When the rest of phase-1 lands, Metric 1's modules slot into the same locations without renames.
+The v2 backend already lives at `api/` (not `Server/`). It exposes the modular structure this spec plugs into:
+
+- `api/main.py` — app factory + router includes.
+- `api/core/errors.py` — `ApiException`, `NotFoundError`, `InputValidationError`, global handler with `{error: {code, message, details}}` envelope.
+- `api/core/config.py` — `DATA_DIR`, `PDDL_DIR`, `PLAN_RESULTS_DIR`, etc.
+- `api/routes/acg/{start,plan,pddl}.py` — APIRouters mounted at `/api/acg/...`.
+- `api/services/acg/*_service.py` — pure-Python services (no FastAPI imports).
+- `api/schemas/acg/start.py` — Pydantic models for ACG endpoints.
+- `api/tests/conftest.py` — `client` fixture (`TestClient(create_app())`).
+- `api/tests/acg/conftest.py` — `isolated_data_dir` fixture monkey-patching `DATA_DIR`/`PDDL_DIR`.
+
+`Server/main.py` is the **legacy** monolith; it still serves the old `/api/...` routes used by the legacy React app, but new work lands in `api/`. The legacy Metric 1 routes (`/api/run-metric1-files` … `/api/m1-results`) stay untouched.
 
 ## Prerequisites
 
@@ -20,9 +31,9 @@ Metric 1 requires both:
 
 Every Metric 1 route guards on both. The ACG nav item is disabled in the web app until `useDataset().pddl_ready && useGoals().current && useOptimalPlan().plan` are all truthy.
 
-## API Contract (v2)
+## API Contract
 
-All routes under `/api/v2/analyses/local/metric1`.
+All routes under `/api/acg/metric1` (matches existing convention used by `start`, `plan`, `pddl` routers).
 
 | Method | Path | Request | Response | Notes |
 |---|---|---|---|---|
@@ -70,64 +81,78 @@ Each subprocess runs with `timeout=120`. `TimeoutExpired` → `status: "error", 
 
 ### Error envelope
 
-Routes raise `ApiError` → global handler returns the phase-1 envelope `{error: {code, message, details, request_id}}`.
+Routes raise subclasses of `api.core.errors.ApiException` → global handler returns the existing envelope `{error: {code, message, details}}`.
+
+New subclasses live in `api/core/errors.py`:
+
+- `Metric1PrereqError(ApiException)` — `status_code=409`, `code="metric1_prereq_missing"` — goal or optimal plan absent.
+- `Metric1ScriptError(ApiException)` — `status_code=500`, `code="metric1_script_failed"` — any subprocess failure for prepare/options. `details` carries `{step, returncode, stderr_tail}`.
+- `Metric1NoOptionsError(NotFoundError)` — `code="metric1_no_options"` — options script succeeded but produced empty `pddl_options.txt`.
+- Heuristic-choice and option-validation failures use existing `InputValidationError`.
+- Missing results use existing `NotFoundError` with message `"No Metric 1 results yet"`.
 
 | Code | HTTP | When |
 |---|---|---|
 | `metric1_prereq_missing` | 409 | Goal or optimal plan absent. |
-| `metric1_prepare_failed` | 500 | `build_metric1_files.py` nonzero exit. `details.stderr_tail` set. |
-| `metric1_heuristic_invalid` | 400 | `choice` not in `{with, without}`. |
-| `metric1_options_failed` | 500 | Options-generation script failed. |
-| `metric1_no_options` | 404 | Script succeeded but produced empty `pddl_options.txt`. |
-| `metric1_option_invalid` | 400 | `raw` does not match any line in `pddl_options.txt`. |
-| `metric1_results_missing` | 404 | `all_explanations.txt` does not yet exist. |
+| `metric1_script_failed` | 500 | Subprocess nonzero exit. `details = {step, returncode, stderr_tail}`. |
+| `validation_error` | 422 | `choice` not in `{with, without}`; `raw` not in `pddl_options.txt`. |
+| `metric1_no_options` | 404 | Options script empty result. |
+| `not_found` | 404 | `all_explanations.txt` does not yet exist. |
 
 ## Backend Structure
 
 ```
-Server/
-├── main.py               # existing — include the new router
-├── errors.py             # NEW (minimal) — ApiError + global handler + structured envelope
-├── schemas.py            # NEW — Metric 1 Pydantic models live here for now
-├── services/
-│   ├── __init__.py       # NEW
-│   ├── analysis.py       # NEW (minimal) — path resolver for Backend/pages/...
-│   └── metric1.py        # NEW — subprocess wrappers, file IO, SSE generator
-└── routes/
-    ├── __init__.py       # NEW
-    └── metric1.py        # NEW — FastAPI router + Pydantic validation
+api/
+├── main.py                              # MODIFY — include the new router
+├── core/
+│   └── errors.py                        # MODIFY — add Metric1PrereqError, Metric1ScriptError, Metric1NoOptionsError
+├── routes/acg/
+│   └── metric1.py                       # NEW — APIRouter (prefix /api/acg/metric1)
+├── schemas/acg/
+│   └── metric1.py                       # NEW — Pydantic models for Metric 1 requests/responses
+├── services/acg/
+│   └── metric1_service.py               # NEW — subprocess wrappers, file IO, SSE generator
+└── tests/acg/
+    ├── test_metric1_service.py          # NEW
+    └── test_metric1_routes.py           # NEW
 ```
 
-`errors.py`, `schemas.py`, `services/analysis.py` are intentionally tiny — they hold only what Metric 1 needs today, designed so the full phase-1 refactor can grow them without breaking imports.
+### `api/services/acg/metric1_service.py`
 
-### `Server/services/metric1.py`
+Pure-Python, no FastAPI imports. Reads paths from `api/core/config.py` (no new constants beyond `METRIC1_DIR = DATA_DIR.parent / "_metric1"` and `HANDLER_DIR = DATA_DIR.parent / "handler"` exported from config). Raises `ApiException` subclasses.
 
-Pure-Python, no FastAPI imports. Takes typed inputs, returns typed outputs, raises `ApiError`.
+- `def check_prereqs() -> None` — raises `Metric1PrereqError` if `GOAL_FILE` empty or `PLAN_JSON` missing.
+- `def prepare() -> None` — subprocess `handler/build_metric1_files.py`.
+- `def set_heuristic(choice: Literal["with","without"]) -> None` — writes `_metric1/data/heuristic_option.txt`.
+- `def generate_options() -> list[Option]` — runs `_metric1/build_metric1_main.py` then `handler/pddl_option_m1.py`; returns `list[{"label": str, "raw": str}]`.
+- `def set_option(raw: str) -> None` — validates raw against `pddl_options.txt`, writes `user_selected_option.txt`.
+- `def analyze_stream() -> Iterator[str]` — synchronous generator yielding SSE-formatted strings. Each step calls `subprocess.run(..., timeout=120, check=False, capture_output=True)`. On nonzero, yields `error` event and stops. Step order: `solutions`, `validation`, `explanations`, `cves`.
+- `def read_results() -> dict[str, Any]` — returns `{"explanation": str, "cves": list[str]}`.
 
-- `prepare() -> None`
-- `set_heuristic(choice: Literal["with","without"]) -> None`
-- `generate_options() -> list[Option]` where `Option = {"label": str, "raw": str}`
-- `set_option(raw: str) -> None`
-- `async def analyze_stream() -> AsyncIterator[SseEvent]` — yields `step` and `done`/`error` events. Each step calls `subprocess.run(..., timeout=120, check=False, capture_output=True)`. On nonzero return, yields `error` event and stops.
-- `read_results() -> {"explanation": str, "cves": list[str]}`
+SSE helper inline:
 
-All paths derive from `Server/services/analysis.py` resolver (single source of truth for `Backend/pages/...` layout).
+```python
+def _sse(event: str, data: dict) -> str:
+    return f"event: {event}\ndata: {json.dumps(data)}\n\n"
+```
 
-### `Server/routes/metric1.py`
+### `api/routes/acg/metric1.py`
 
-Includes a FastAPI dependency `require_optimal_plan()` shared by every route. Routes:
-- Validate request body via Pydantic schemas in `Server/schemas.py`.
+`router = APIRouter(prefix="/api/acg/metric1", tags=["acg-metric1"])`. A module-level `def _require_prereqs() -> None: metric1_service.check_prereqs()` is called from every route (or used as a `Depends`). Routes:
+
+- Validate request body via Pydantic schemas from `api/schemas/acg/metric1.py`.
 - Call the corresponding service function.
-- For `/analyze`: return `StreamingResponse(metric1_service.analyze_stream(), media_type="text/event-stream")`. SSE event formatting is inline in `services/metric1.py` (one small helper that yields `event: <name>\ndata: <json>\n\n` strings) — no separate `Server/sse.py` module yet.
+- For `/analyze`: return `StreamingResponse(metric1_service.analyze_stream(), media_type="text/event-stream")`. Prereq check runs synchronously before the stream is returned, so 409 surfaces as a normal JSON error.
 
 No `subprocess`, no direct file IO inside routes.
 
 ### Subprocess invariants
 
-- All scripts called with `sys.executable` (use the active `.iEXAM` venv).
-- `cwd` set per legacy behavior (the `_metric1/` dir).
-- `PYTHONPATH` extended with `Backend/` to keep ForbidIterative-style imports working if any script needs them.
+- All scripts called with `sys.executable` (active `.iEXAM` venv).
+- `cwd` set per legacy behavior (the `_metric1/` dir for analysis scripts; default for `handler/` scripts).
+- `PYTHONPATH` extended with `Backend/` to mirror legacy `m1-analysis` route.
 - `stdout`/`stderr` captured; truncated tail (last 4 KB) included in error details.
+- Timeout: `timeout=120` per call. `TimeoutExpired` → `Metric1ScriptError` (or `error` SSE event during streaming).
 
 ## Web Structure
 
@@ -208,22 +233,29 @@ Server-side files remain authoritative; the client rehydrates from GETs on remou
 
 ## Testing
 
-### Backend (pytest)
+### Backend (pytest, runs via `pytest api/tests/...`)
 
-`tests/services/test_metric1.py`:
-- `test_prepare_success`
-- `test_prepare_missing_inputs_raises_prereq`
-- `test_generate_options_parses_normalized_and_raw`
-- `test_generate_options_empty_returns_no_options_error`
-- `test_set_option_rejects_unknown_raw`
-- `test_analyze_stream_emits_four_steps_in_order` (FAKE_PLANNER + FAKE_LLM)
-- `test_analyze_stream_step_failure_halts`
+Reuses `client` fixture from `api/tests/conftest.py` and `isolated_data_dir` fixture from `api/tests/acg/conftest.py`. Subprocess calls are stubbed by monkey-patching `subprocess.run` in `api.services.acg.metric1_service`.
+
+`api/tests/acg/test_metric1_service.py`:
+- `test_check_prereqs_passes_when_goal_and_plan_present`
+- `test_check_prereqs_raises_when_goal_missing`
+- `test_check_prereqs_raises_when_plan_missing`
+- `test_prepare_invokes_build_files_script`
+- `test_set_heuristic_writes_1_for_without`
+- `test_set_heuristic_writes_2_for_with`
+- `test_set_heuristic_rejects_unknown_choice`
+- `test_generate_options_parses_normalized_and_raw_pairs`
+- `test_generate_options_empty_raises_no_options`
+- `test_set_option_rejects_raw_not_in_file`
+- `test_analyze_stream_yields_started_completed_per_step`
+- `test_analyze_stream_emits_error_event_and_stops_on_failure`
 - `test_read_results_parses_explanation_and_cves`
 
-`tests/routes/test_metric1.py`:
+`api/tests/acg/test_metric1_routes.py`:
 - Happy path per endpoint with `TestClient`.
-- Prereq guard returns 409 on every route when goal or optimal plan is missing.
-- SSE smoke: consume `/analyze`, assert event sequence and final `done`.
+- Prereq guard returns 409 on every route when goal or plan missing.
+- `/analyze` SSE smoke: consume stream, assert event sequence and final `done`.
 
 ### Frontend (vitest + @testing-library/react)
 
@@ -234,9 +266,9 @@ Server-side files remain authoritative; the client rehydrates from GETs on remou
 
 ### E2E
 
-`tests/e2e/test_smoke.py` — full Metric 1 flow with real planner and stubbed LLM. Marked `slow`.
+Out of scope for this slice — real planner E2E happens via manual verification step at the end of the plan.
 
-Coverage target: ≥80% on `Server/services/metric1.py` and `Server/routes/metric1.py`.
+Coverage target: ≥80% on `api/services/acg/metric1_service.py` and `api/routes/acg/metric1.py`.
 
 ## Out of scope
 
@@ -248,27 +280,26 @@ Coverage target: ≥80% on `Server/services/metric1.py` and `Server/routes/metri
 ## File touch list
 
 **New:**
-- `Server/errors.py` (minimal `ApiError` + global handler)
-- `Server/schemas.py` (Metric 1 request/response models)
-- `Server/routes/__init__.py`
-- `Server/routes/metric1.py`
-- `Server/services/__init__.py`
-- `Server/services/analysis.py` (path resolver)
-- `Server/services/metric1.py`
-- `tests/__init__.py`, `tests/conftest.py`
-- `tests/services/test_metric1.py`
-- `tests/routes/test_metric1.py`
+- `api/schemas/acg/metric1.py`
+- `api/routes/acg/metric1.py`
+- `api/services/acg/metric1_service.py`
+- `api/tests/acg/test_metric1_service.py`
+- `api/tests/acg/test_metric1_routes.py`
 - `web/src/modes/acg/pages/Metric1.tsx`
 - `web/src/modes/acg/components/metric1/PrepareGate.tsx`
 - `web/src/modes/acg/components/metric1/HeuristicPicker.tsx`
 - `web/src/modes/acg/components/metric1/OptionsList.tsx`
 - `web/src/modes/acg/components/metric1/AnalysisProgress.tsx`
 - `web/src/modes/acg/components/metric1/ResultsView.tsx`
-- `web/src/modes/acg/components/metric1/__tests__/*.test.tsx`
+- `web/src/modes/acg/components/metric1/__tests__/Metric1Page.test.tsx`
+- `web/src/modes/acg/components/metric1/__tests__/OptionsList.test.tsx`
+- `web/src/modes/acg/components/metric1/__tests__/AnalysisProgress.test.tsx`
 
 **Modified:**
-- `Server/main.py` (include `routes.metric1` router and `errors.py` exception handler; legacy `/api/...metric1...` routes stay until Phase 3 cutover).
+- `api/main.py` (include `routes.acg.metric1` router).
+- `api/core/errors.py` (add `Metric1PrereqError`, `Metric1ScriptError`, `Metric1NoOptionsError`).
+- `api/core/config.py` (add `METRIC1_DIR`, `HANDLER_DIR` constants).
 - `web/src/modes/acg/lib/schemas.ts` (add Metric 1 Zod types)
-- `web/src/modes/acg/lib/api.ts` (add Metric 1 hooks; extend `useSetGoal` to invalidate `[metric1, *]`)
+- `web/src/modes/acg/lib/api.ts` (add Metric 1 hooks; extend `useSetGoal` to invalidate `[acg, metric1, *]`)
 - `web/src/app/Router.tsx` (add `metric1` child route)
 - `web/src/components/shared/Sidebar.tsx` (compute `disabledReason` for Metric 1 from dataset/goal/plan state)
