@@ -42,9 +42,11 @@ def process_explanation_file(file_path):
                 response_text = ""
                 # Stream and print the response
                 for chunk in completion:
-                    if chunk.choices[0].delta.content is not None:
-                        # print(chunk.choices[0].delta.content, end="")
-                        response_text += chunk.choices[0].delta.content
+                    if not chunk.choices:
+                        continue
+                    delta = chunk.choices[0].delta
+                    if delta.content is not None:
+                        response_text += delta.content
 
                 return response_text
 
@@ -83,9 +85,11 @@ def process_options_file(file_path):
                 response_text = ""
                 # Stream and print the response
                 for chunk in completion:
-                    if chunk.choices[0].delta.content is not None:
-                        # print(chunk.choices[0].delta.content, end="")
-                        response_text += chunk.choices[0].delta.content
+                    if not chunk.choices:
+                        continue
+                    delta = chunk.choices[0].delta
+                    if delta.content is not None:
+                        response_text += delta.content
 
                 return response_text
 
