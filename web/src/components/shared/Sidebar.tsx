@@ -9,7 +9,7 @@ import {
 import { cn } from "@/lib/utils/cn";
 import { useMode } from "@/app/ModeProvider";
 import { MODE_LABELS } from "@/lib/types/modes";
-import { useDataset } from "@/modes/acg/lib/api";
+import { useDataset, useGoals, useOptimalPlan } from "@/modes/acg/lib/api";
 
 interface NavItem {
   to: string;
@@ -24,6 +24,19 @@ export function Sidebar() {
   const mode = useMode();
   const dataset = useDataset();
   const pddlReady = dataset.data?.pddl_ready ?? false;
+  const goals = useGoals(pddlReady);
+  const optimal = useOptimalPlan(pddlReady);
+  const currentGoal = goals.data?.current ?? null;
+  const optimalReady = (optimal.data?.steps?.length ?? 0) > 0;
+
+  const metric1DisabledReason = !pddlReady
+    ? "Available after PDDL is generated on Start"
+    : !currentGoal
+      ? "Pick a goal on the Plan page first"
+      : !optimalReady
+        ? "Generate an optimal plan first"
+        : undefined;
+
   const items: NavItem[] = [
     { to: `/${mode}`, label: "Start", icon: Upload },
     {
@@ -38,7 +51,7 @@ export function Sidebar() {
       to: `/${mode}/metric1`,
       label: "Metric 1",
       icon: GaugeCircle,
-      disabledReason: "Available after a plan exists",
+      disabledReason: metric1DisabledReason,
     },
     {
       to: `/${mode}/metric2`,
