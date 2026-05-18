@@ -54,6 +54,16 @@ for port in 8000 5173; do
   free_port "$port"
 done
 
+# --- ensure ForbidIterative binaries are visible to the inner Python package ---
+# The vendored Fast Downward build lives at Backend/forbiditerative/builds/,
+# but planners.py looks under Backend/forbiditerative/forbiditerative/builds/.
+# Symlink the latter to the former so plan_topk can find the planner binary.
+FI_INNER="Backend/forbiditerative/forbiditerative/builds"
+if [ ! -e "$FI_INNER" ] && [ -d "Backend/forbiditerative/builds" ]; then
+  ln -s ../builds "$FI_INNER"
+  echo "linked $FI_INNER -> ../builds"
+fi
+
 # --- web deps (only if missing) ---
 if [ ! -d "web/node_modules" ]; then
   echo "installing web/ dependencies..."
