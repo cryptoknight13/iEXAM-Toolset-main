@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate, RouterProvider } from "react-router-dom"
 import { AppShell } from "./AppShell";
 import StartPage from "@/modes/acg/pages/Start";
 import PlanPage from "@/modes/acg/pages/Plan";
+import Metric1Page from "@/modes/acg/pages/Metric1";
 
 const router = createBrowserRouter([
   { path: "/", element: <Navigate to="/acg" replace /> },
@@ -11,7 +12,8 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <StartPage /> },
       { path: "plan", element: <PlanPage /> },
-      // Metric1, Metric2, Logs added in later plans
+      { path: "metric1", element: <Metric1Page /> },
+      // Metric2, Logs added in later plans
     ],
   },
   {
