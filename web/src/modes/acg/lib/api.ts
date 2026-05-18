@@ -4,6 +4,7 @@
  * Why one place: every component that reads the dataset shares the same
  * cache key, so a successful upload anywhere invalidates everywhere.
  */
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiFetch } from "@/lib/api/client";
 import type {
@@ -334,4 +335,104 @@ export function useM1Results(enabled: boolean) {
     enabled,
     retry: false,
   });
+}
+
+export interface M1StepState {
+  status: "pending" | "started" | "completed" | "error";
+  returncode?: number;
+  stderr_tail?: string;
+  error?: string;
+}
+
+const M1_STEP_ORDER: Array<"solutions" | "validation" | "explanations" | "cves"> = [
+  "solutions",
+  "validation",
+  "explanations",
+  "cves",
+];
+
+export interface UseM1AnalysisStream {
+  steps: Record<(typeof M1_STEP_ORDER)[number], M1StepState>;
+  done: boolean;
+  active: boolean;
+  start: () => void;
+}
+
+export function useM1AnalysisStream(): UseM1AnalysisStream {
+  const [steps, setSteps] = useState(() =>
+    Object.fromEntries(
+      M1_STEP_ORDER.map((s) => [s, { status: "pending" } as M1StepState]),
+    ) as Record<(typeof M1_STEP_ORDER)[number], M1StepState>,
+  );
+  const [done, setDone] = useState(false);
+  const [active, setActive] = useState(false);
+  const esRef = useRef<EventSource | null>(null);
+
+  const start = () => {
+    esRef.current?.close();
+    setSteps(
+      Object.fromEntries(
+        M1_STEP_ORDER.map((s) => [s, { status: "pending" } as M1StepState]),
+      ) as Record<(typeof M1_STEP_ORDER)[number], M1StepState>,
+    );
+    setDone(false);
+    setActive(true);
+
+    void streamAnalyze(({ event, data }) => {
+      if (event === "step") {
+        setSteps((prev) => ({
+          ...prev,
+          [data.step]: {
+            status: data.status,
+            returncode: data.returncode ?? undefined,
+            stderr_tail: data.stderr_tail,
+            error: data.error ?? undefined,
+          },
+        }));
+        if (data.status === "error") setActive(false);
+      } else if (event === "done") {
+        setDone(true);
+        setActive(false);
+      }
+    });
+  };
+
+  useEffect(() => () => esRef.current?.close(), []);
+
+  return { steps, done, active, start };
+}
+
+async function streamAnalyze(
+  onEvent: (e: { event: string; data: any }) => void,
+): Promise<void> {
+  const res = await fetch("/api/acg/metric1/analyze", { method: "POST" });
+  if (!res.ok || !res.body) {
+    onEvent({
+      event: "step",
+      data: { step: "solutions", status: "error", error: `HTTP ${res.status}` },
+    });
+    return;
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    let idx: number;
+    while ((idx = buf.indexOf("\n\n")) >= 0) {
+      const chunk = buf.slice(0, idx);
+      buf = buf.slice(idx + 2);
+      const event = /^event:\s*(.+)$/m.exec(chunk)?.[1]?.trim();
+      const data = /^data:\s*(.+)$/m.exec(chunk)?.[1]?.trim();
+      if (event && data) {
+        try {
+          onEvent({ event, data: JSON.parse(data) });
+        } catch {
+          // ignore malformed chunk
+        }
+      }
+    }
+  }
 }
