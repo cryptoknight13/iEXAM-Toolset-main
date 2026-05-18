@@ -68,3 +68,67 @@ def test_run_topk_returns_indexed_plan_dicts(monkeypatch, tmp_path):
     assert result["plans"][0]["step_count"] == 1
     assert result["plans"][1]["step_count"] == 2
     assert "highlights" in result["plans"][0]
+
+
+def test_run_topk_rejects_k_below_min(monkeypatch, tmp_path):
+    _seed_pddl_and_goal(monkeypatch, tmp_path)
+    from api.services.acg import topk_service
+
+    with pytest.raises(InputValidationError):
+        topk_service.run_topk(0)
+
+
+def test_run_topk_rejects_k_above_max(monkeypatch, tmp_path):
+    _seed_pddl_and_goal(monkeypatch, tmp_path)
+    from api.services.acg import topk_service
+
+    with pytest.raises(InputValidationError):
+        topk_service.run_topk(11)
+
+
+def test_run_topk_errors_when_problem_missing(monkeypatch, tmp_path):
+    _seed_pddl_and_goal(monkeypatch, tmp_path)
+    from api.services.acg import plan_service, topk_service
+
+    plan_service.NEW_PROBLEM_FILE.unlink()
+    with pytest.raises(InputValidationError, match="Set a goal"):
+        topk_service.run_topk(2)
+
+
+def test_run_topk_surfaces_empty_planner_output(monkeypatch, tmp_path):
+    _seed_pddl_and_goal(monkeypatch, tmp_path)
+    fake = {"plans": [], "planner_output": "", "planner_error": "bad PDDL"}
+    with patch("api.services.acg.topk_service.planners.plan_topk", return_value=fake):
+        from api.services.acg import topk_service
+
+        with pytest.raises(InputValidationError, match="no plans"):
+            topk_service.run_topk(2)
+
+
+def test_run_topk_returns_fewer_plans_than_requested(monkeypatch, tmp_path):
+    _seed_pddl_and_goal(monkeypatch, tmp_path)
+    fake = {
+        "plans": [{"cost": 3, "actions": ["(attacker-has-access-to-router)"]}],
+        "planner_output": "",
+        "planner_error": "",
+    }
+    with patch("api.services.acg.topk_service.planners.plan_topk", return_value=fake):
+        from api.services.acg import topk_service
+
+        result = topk_service.run_topk(5)
+    assert result["k_requested"] == 5
+    assert result["k_returned"] == 1
+
+
+def test_clear_topk_removes_results_and_explanations(monkeypatch, tmp_path):
+    _seed_pddl_and_goal(monkeypatch, tmp_path)
+    from api.services.acg import topk_service
+
+    topk_service.RESULTS_FILE.write_text("{}", encoding="utf-8")
+    topk_service.EXPLANATIONS_DIR.mkdir(parents=True, exist_ok=True)
+    (topk_service.EXPLANATIONS_DIR / "plan_0.json").write_text("{}", encoding="utf-8")
+
+    topk_service.clear_topk()
+
+    assert not topk_service.RESULTS_FILE.exists()
+    assert not topk_service.EXPLANATIONS_DIR.exists()
