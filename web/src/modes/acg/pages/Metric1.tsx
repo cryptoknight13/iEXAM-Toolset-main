@@ -83,15 +83,32 @@ export default function Metric1Page() {
     <div className="max-w-5xl mx-auto space-y-6">
       <h1 className="text-xl font-semibold">Metric 1 — Impenetrability</h1>
 
+      <section className="rounded-md border bg-card p-4 space-y-3">
+        <h2 className="text-sm font-semibold">Attack path on the network</h2>
+        <p className="text-xs text-muted-foreground">
+          Goal: <span className="font-mono">{currentGoal ?? "—"}</span>
+          {planMatchesGoal && plan?.cost !== null && plan?.cost !== undefined && (
+            <>
+              {" "}· Cost: <span className="font-mono">{plan.cost}</span>
+            </>
+          )}{" "}
+          · Steps:{" "}
+          <span className="font-mono">
+            {planMatchesGoal ? plan!.steps.length : 0}
+          </span>
+        </p>
+        <GraphPreview
+          enabled={pddlReady}
+          highlights={highlights}
+          heightClass="h-[460px]"
+        />
+      </section>
+
       {phase === "review" && (
         <ReviewPanel
-          pddlReady={pddlReady}
-          currentGoal={currentGoal}
           planSteps={planMatchesGoal ? plan!.steps : []}
-          planCost={planMatchesGoal ? plan!.cost : null}
           explanationText={explanation.data?.text ?? null}
           explanationModel={explanation.data?.model ?? null}
-          highlights={highlights}
           onContinue={startWhatIf}
           prepareError={prepare.error?.message ?? null}
         />
@@ -151,53 +168,22 @@ export default function Metric1Page() {
 }
 
 interface ReviewPanelProps {
-  pddlReady: boolean;
-  currentGoal: string | null;
   planSteps: string[];
-  planCost: number | null;
   explanationText: string | null;
   explanationModel: string | null;
-  highlights: {
-    nodeIds?: string[];
-    edgeIds?: string[];
-    cveIds?: string[];
-    goalNodeId: string | null;
-  };
   onContinue: () => void;
   prepareError: string | null;
 }
 
 function ReviewPanel({
-  pddlReady,
-  currentGoal,
   planSteps,
-  planCost,
   explanationText,
   explanationModel,
-  highlights,
   onContinue,
   prepareError,
 }: ReviewPanelProps) {
   return (
     <div className="space-y-6">
-      <section className="rounded-md border bg-card p-4 space-y-3">
-        <h2 className="text-sm font-semibold">Attack path on the network</h2>
-        <p className="text-xs text-muted-foreground">
-          Goal: <span className="font-mono">{currentGoal ?? "—"}</span>
-          {planCost !== null && (
-            <>
-              {" "}· Cost: <span className="font-mono">{planCost}</span>
-            </>
-          )}{" "}
-          · Steps: <span className="font-mono">{planSteps.length}</span>
-        </p>
-        <GraphPreview
-          enabled={pddlReady}
-          highlights={highlights}
-          heightClass="h-[460px]"
-        />
-      </section>
-
       <section className="rounded-md border bg-card p-4 space-y-3">
         <h2 className="text-sm font-semibold">PDDL plan</h2>
         {planSteps.length === 0 ? (
