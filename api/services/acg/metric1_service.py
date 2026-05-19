@@ -39,6 +39,7 @@ PDDL_OPTIONS_NORMALIZED = M1_DATA_DIR / "pddl_options_normalized.txt"
 USER_OPTION = M1_DATA_DIR / "user_selected_option.txt"
 EXPLANATIONS = METRIC1_DIR / "metric1_output" / "results" / "explanations" / "all_explanations.txt"
 CVES_FILE = M1_DATA_DIR / "cves.txt"
+VALIDATIONS_DIR = METRIC1_DIR / "metric1_output" / "results" / "validations"
 
 STEP_SCRIPTS = [
     ("solutions", METRIC1_DIR / "build_solutions_domain.py", METRIC1_DIR),
@@ -202,6 +203,32 @@ def analyze_stream() -> Iterator[str]:
     yield _sse("done", {"done": True})
 
 
+def _parse_validation_failures(text: str) -> list[dict[str, str]]:
+    """Pull (failing_action, unsatisfied_predicate) pairs from VAL output."""
+    failures: list[dict[str, str]] = []
+    lines = text.splitlines()
+    i = 0
+    while i < len(lines):
+        line = lines[i].strip()
+        if line.endswith("has an unsatisfied precondition at time"):
+            i += 1
+            continue
+        if "has an unsatisfied precondition at time" in line:
+            action_end = line.find(") has an unsatisfied precondition at time")
+            action = line[: action_end + 1].strip() if action_end != -1 else line
+            predicate = ""
+            j = i + 1
+            while j < len(lines) and not lines[j].strip():
+                j += 1
+            if j < len(lines):
+                predicate = lines[j].strip()
+            failures.append({"action": action, "predicate": predicate})
+            i = j + 1
+            continue
+        i += 1
+    return failures
+
+
 def read_results() -> dict[str, Any]:
     if not EXPLANATIONS.exists():
         raise NotFoundError("No Metric 1 results yet")
@@ -213,4 +240,13 @@ def read_results() -> dict[str, Any]:
             for line in CVES_FILE.read_text(encoding="utf-8").splitlines()
             if line.strip()
         ]
-    return {"explanation": explanation, "cves": cves}
+    failures: list[dict[str, str]] = []
+    if VALIDATIONS_DIR.exists():
+        for vfile in sorted(VALIDATIONS_DIR.glob("*.txt")):
+            try:
+                failures.extend(
+                    _parse_validation_failures(vfile.read_text(encoding="utf-8"))
+                )
+            except OSError:
+                continue
+    return {"explanation": explanation, "cves": cves, "failures": failures}

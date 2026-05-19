@@ -28,8 +28,11 @@ def isolated_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     # `from api.core.config import DATA_DIR` — reimport so it picks up the patched value.
     import api.services.acg.dataset_service as ds
     importlib.reload(ds)
+    import api.services.acg.metric1_service as m1
+    importlib.reload(m1)
     yield data
     importlib.reload(ds)  # restore module state for the next test session
+    importlib.reload(m1)
 
 
 @pytest.fixture()

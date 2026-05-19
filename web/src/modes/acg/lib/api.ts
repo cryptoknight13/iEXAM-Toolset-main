@@ -325,13 +325,16 @@ export function useSetM1Option() {
   });
 }
 
+export interface M1ResultsData {
+  explanation: string;
+  cves: string[];
+  failures: { action: string; predicate: string }[];
+}
+
 export function useM1Results(enabled: boolean) {
-  return useQuery<{ explanation: string; cves: string[] }, ApiError>({
+  return useQuery<M1ResultsData, ApiError>({
     queryKey: METRIC1_RESULTS_KEY,
-    queryFn: () =>
-      apiFetch<{ explanation: string; cves: string[] }>(
-        "/api/acg/metric1/results",
-      ),
+    queryFn: () => apiFetch<M1ResultsData>("/api/acg/metric1/results"),
     enabled,
     retry: false,
   });

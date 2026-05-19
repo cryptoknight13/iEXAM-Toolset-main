@@ -31,6 +31,12 @@ class SetOptionRequest(BaseModel):
     raw: str = Field(min_length=1)
 
 
+class ValidationFailure(BaseModel):
+    action: str
+    predicate: str
+
+
 class ResultsResponse(BaseModel):
     explanation: str
     cves: list[str]
+    failures: list[ValidationFailure] = Field(default_factory=list)

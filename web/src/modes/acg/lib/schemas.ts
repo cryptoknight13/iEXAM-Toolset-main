@@ -233,9 +233,16 @@ export const Metric1OptionsResponseSchema = z.object({
 });
 export type Metric1OptionsResponse = z.infer<typeof Metric1OptionsResponseSchema>;
 
+export const Metric1ValidationFailureSchema = z.object({
+  action: z.string(),
+  predicate: z.string(),
+});
+export type Metric1ValidationFailure = z.infer<typeof Metric1ValidationFailureSchema>;
+
 export const Metric1ResultsSchema = z.object({
   explanation: z.string(),
   cves: z.array(z.string()),
+  failures: z.array(Metric1ValidationFailureSchema).default([]),
 });
 export type Metric1Results = z.infer<typeof Metric1ResultsSchema>;
 

@@ -55,17 +55,29 @@ export default function Metric1Page() {
     return graph.data.nodes.find((n) => n.label === currentGoal)?.id ?? null;
   }, [currentGoal, graph.data]);
 
+  const failureCveIds = useMemo(() => {
+    if (phase !== "results" || !results.data) return [];
+    if (!graph.data) return results.data.cves;
+    const valid = new Set(Object.keys(graph.data.cves));
+    return results.data.cves.filter((c) => valid.has(c));
+  }, [phase, results.data, graph.data]);
+
   const highlights = useMemo(() => {
     if (planMatchesGoal && plan) {
+      const baseCves = plan.highlights.cve_ids;
+      const mergedCves =
+        failureCveIds.length > 0
+          ? Array.from(new Set([...baseCves, ...failureCveIds]))
+          : baseCves;
       return {
         nodeIds: plan.highlights.node_ids,
         edgeIds: plan.highlights.edge_ids,
-        cveIds: plan.highlights.cve_ids,
+        cveIds: mergedCves,
         goalNodeId: plan.highlights.goal_node_id ?? goalNodeId,
       };
     }
     return { goalNodeId };
-  }, [planMatchesGoal, plan, goalNodeId]);
+  }, [planMatchesGoal, plan, goalNodeId, failureCveIds]);
 
   useEffect(() => {
     if (phase === "analyzing" && stream.done) setPhase("results");
@@ -102,6 +114,7 @@ export default function Metric1Page() {
           highlights={highlights}
           heightClass="h-[460px]"
         />
+        <GraphLegend showFailure={phase === "results"} />
       </section>
 
       {phase === "review" && (
@@ -161,6 +174,7 @@ export default function Metric1Page() {
         <ResultsView
           explanation={results.data.explanation}
           cves={results.data.cves}
+          failures={results.data.failures}
         />
       )}
     </div>
@@ -251,5 +265,30 @@ function ReviewPanel({
         )}
       </section>
     </div>
+  );
+}
+
+function GraphLegend({ showFailure }: { showFailure: boolean }) {
+  return (
+    <div className="flex flex-wrap gap-4 text-[11px] text-muted-foreground pt-1">
+      <LegendDot color="#22c55e" label="Optimal attack path" />
+      <LegendDot color="#3b82f6" label="Goal node" />
+      <LegendDot color="#ef4444" label="Exploited CVEs" />
+      {showFailure && (
+        <LegendDot color="#ef4444" label="All paths to goal fail (option blocks these CVEs)" />
+      )}
+    </div>
+  );
+}
+
+function LegendDot({ color, label }: { color: string; label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span
+        className="inline-block h-2.5 w-2.5 rounded-full"
+        style={{ backgroundColor: color }}
+      />
+      {label}
+    </span>
   );
 }
