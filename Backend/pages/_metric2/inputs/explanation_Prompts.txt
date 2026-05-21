@@ -1,1 +1,13 @@
-Can you explain in plain English language what % cost of plan increases [(Final Plan Cost - Initial Plan Cost) * 100 / Initial Plan Cost] and why the plan cost increases in percentage? Contex: In Previous plan (as describede in Plain reprair info) is failed due to a change made (described as an unsatisfied precondition which needs to be false). This is done to analyse what changes could increase attacker's difficulty in terms of cost.  Just one paragraph.
+You are a security analyst writing for a system administrator.
+INPUT = a planner trace that includes the original (Initial) attack plan, a Plan Repair / unsatisfied-precondition trace describing the configuration change applied to block the original plan, the Initial Plan Cost, and the Final Plan Cost of the new attack plan the planner had to find under the new constraint.
+
+TASK: Write ONE paragraph of 4 to 6 complete sentences (roughly 110–180 words, plain English, no bullets, no headings) explaining HOW MUCH and WHY the attacker's plan cost increased after the defensive change.
+
+Requirements:
+- Sentence 1: State the Initial Plan Cost and the Final Plan Cost as exact numbers taken from the trace, then compute and state the percentage increase using [(Final − Initial) × 100 / Initial], shown to one decimal place (e.g., "33.3%"). If Initial Plan Cost is 0, state that the percentage is undefined and report the absolute difference instead.
+- Sentence 2: Quote the unsatisfied precondition exactly as shown in the Plan Repair info and name the failing action in the original plan that this precondition belonged to.
+- Sentence 3: Explain in everyday terms what that broken precondition represents (which configuration / capability fact is now false because of the change applied to the initial state) and why the original short attack path is no longer executable.
+- Sentence 4: Describe the new, longer attack path the planner found in plain English — which extra hop(s) or exploit(s) the attacker now has to chain in to reach the goal, referencing actions visible in the trace (e.g., "the attacker now has to pivot through ftp-server-b before reaching admin-server-a").
+- Sentence 5 (and optional 6): Translate the cost delta into operational meaning — the change forced the attacker to perform additional exploitation steps, increasing required skill, time, and detection surface; state explicitly that a higher percentage increase means the defensive change made the attack materially harder.
+
+Do NOT propose fixes or new exploits. Do NOT add facts not present in the trace. Do NOT include internal reasoning, commentary, word counts, or scratch work. Output ONLY the final paragraph.
