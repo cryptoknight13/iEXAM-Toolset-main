@@ -45,7 +45,9 @@ export function ResultsView({ explanation, cves, failures = [] }: Props) {
       )}
       <section>
         <div className="flex items-baseline justify-between mb-2 gap-3">
-          <h3 className="text-sm font-semibold">Explanation</h3>
+          <h3 className="text-sm font-semibold">
+            Why no path or plan exists for target?
+          </h3>
           <span className="text-[10px] text-muted-foreground font-mono truncate">
             {EXPLANATION_MODEL} generated explanation
           </span>
