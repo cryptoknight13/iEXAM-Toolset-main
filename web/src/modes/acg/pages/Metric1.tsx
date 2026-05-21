@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 import {
   useCachedExplanation,
   useDataset,
@@ -17,8 +18,10 @@ import { GraphPreview } from "@/modes/acg/components/start/GraphPreview";
 import { PrepareGate } from "@/modes/acg/components/metric1/PrepareGate";
 import { HeuristicPicker } from "@/modes/acg/components/metric1/HeuristicPicker";
 import { OptionsList } from "@/modes/acg/components/metric1/OptionsList";
-import { AnalysisProgress } from "@/modes/acg/components/metric1/AnalysisProgress";
 import { ResultsView } from "@/modes/acg/components/metric1/ResultsView";
+import { WorkingAnimation } from "@/modes/acg/components/shared/WorkingAnimation";
+import { NoOptionsAvailable } from "@/modes/acg/components/shared/NoOptionsAvailable";
+import { PrereqGate } from "@/modes/acg/components/shared/PrereqGate";
 
 type Phase =
   | "review"
@@ -64,24 +67,40 @@ export default function Metric1Page() {
 
   const highlights = useMemo(() => {
     if (planMatchesGoal && plan) {
-      const baseCves = plan.highlights.cve_ids;
-      const mergedCves =
-        failureCveIds.length > 0
-          ? Array.from(new Set([...baseCves, ...failureCveIds]))
-          : baseCves;
+      const isResults = phase === "results";
       return {
         nodeIds: plan.highlights.node_ids,
         edgeIds: plan.highlights.edge_ids,
-        cveIds: mergedCves,
+        cveIds: plan.highlights.cve_ids,
+        failureCveIds: isResults ? failureCveIds : [],
         goalNodeId: plan.highlights.goal_node_id ?? goalNodeId,
       };
     }
     return { goalNodeId };
-  }, [planMatchesGoal, plan, goalNodeId, failureCveIds]);
+  }, [planMatchesGoal, plan, goalNodeId, failureCveIds, phase]);
 
   useEffect(() => {
     if (phase === "analyzing" && stream.done) setPhase("results");
   }, [phase, stream.done]);
+
+  const analyzeError = useMemo(() => {
+    if (phase !== "analyzing") return null;
+    if (stream.done) return null;
+    const failed = Object.entries(stream.steps).find(
+      ([, s]) => s.status === "error",
+    );
+    if (!failed) return null;
+    const [step, info] = failed;
+    return {
+      step,
+      message:
+        info.stderr_tail?.trim() ||
+        info.error ||
+        (info.returncode != null
+          ? `Step exited with code ${info.returncode}`
+          : "Analysis step failed"),
+    };
+  }, [phase, stream.done, stream.steps]);
 
   const startWhatIf = () => {
     setPhase("preparing");
@@ -91,8 +110,40 @@ export default function Metric1Page() {
     });
   };
 
+  // Sequential-flow guards: Start → Plan → Metric 1
+  if (!pddlReady) {
+    return (
+      <PrereqGate
+        title="Metric 1 — Impenetrability"
+        message="PDDL has not been generated yet."
+        to="/acg"
+        label="Go to Start"
+      />
+    );
+  }
+  if (!currentGoal) {
+    return (
+      <PrereqGate
+        title="Metric 1 — Impenetrability"
+        message="No goal selected on the Plan page yet."
+        to="/acg/plan"
+        label="Go to Plan"
+      />
+    );
+  }
+  if (!planMatchesGoal || (plan?.steps?.length ?? 0) === 0) {
+    return (
+      <PrereqGate
+        title="Metric 1 — Impenetrability"
+        message="No optimal plan available for the current goal."
+        to="/acg/plan"
+        label="Go to Plan"
+      />
+    );
+  }
+
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="w-full space-y-6">
       <h1 className="text-xl font-semibold">Metric 1 — Impenetrability</h1>
 
       <section className="rounded-md border bg-card p-4 space-y-3">
@@ -112,7 +163,7 @@ export default function Metric1Page() {
         <GraphPreview
           enabled={pddlReady}
           highlights={highlights}
-          heightClass="h-[460px]"
+          heightClass="h-[920px]"
         />
         <GraphLegend showFailure={phase === "results"} />
       </section>
@@ -130,29 +181,71 @@ export default function Metric1Page() {
       {phase === "preparing" && <PrepareGate />}
 
       {phase === "heuristic" && (
-        <HeuristicPicker
-          disabled={setHeuristic.isPending || generateOptions.isPending}
-          onRun={(choice) => {
-            setPhase("generating_options");
-            setHeuristic.mutate(choice, {
-              onSuccess: () =>
-                generateOptions.mutate(undefined, {
-                  onSuccess: () => setPhase("options"),
-                  onError: () => setPhase("heuristic"),
-                }),
-              onError: () => setPhase("heuristic"),
-            });
+        <>
+          <HeuristicPicker
+            nodeCount={graph.data?.nodes.length}
+            disabled={setHeuristic.isPending || generateOptions.isPending}
+            onRun={(choice) => {
+              setPhase("generating_options");
+              setHeuristic.mutate(choice, {
+                onSuccess: () =>
+                  generateOptions.mutate(undefined, {
+                    onSuccess: () => setPhase("options"),
+                    onError: () => setPhase("options"),
+                  }),
+                onError: () => setPhase("options"),
+              });
+            }}
+          />
+          {(setHeuristic.error || generateOptions.error) && (
+            <NoOptionsAvailable
+              errorMessage={
+                generateOptions.error?.message ?? setHeuristic.error?.message ?? null
+              }
+              onRetry={() => {
+                setHeuristic.reset();
+                generateOptions.reset();
+              }}
+            />
+          )}
+        </>
+      )}
+
+      {phase === "generating_options" && (
+        <WorkingAnimation
+          compact
+          title="Generating options"
+          phrases={[
+            "Analyzing the failing attack path…",
+            "Searching for blocking configurations…",
+            "Ranking candidate fixes with the chosen heuristic…",
+            "Almost there — preparing options…",
+          ]}
+        />
+      )}
+
+      {phase === "options" && generateOptions.isError && (
+        <NoOptionsAvailable
+          errorMessage={generateOptions.error?.message ?? null}
+          onRetry={() => {
+            generateOptions.reset();
+            setPhase("heuristic");
           }}
         />
       )}
 
-      {phase === "generating_options" && (
-        <p className="text-sm text-muted-foreground inline-flex items-center gap-2">
-          <Loader2 className="h-4 w-4 animate-spin" /> Generating options...
-        </p>
-      )}
+      {phase === "options" && generateOptions.data &&
+        generateOptions.data.options.length === 0 && (
+          <NoOptionsAvailable
+            onRetry={() => {
+              generateOptions.reset();
+              setPhase("heuristic");
+            }}
+          />
+        )}
 
-      {phase === "options" && generateOptions.data && (
+      {phase === "options" && generateOptions.data &&
+        generateOptions.data.options.length > 0 && (
         <OptionsList
           options={generateOptions.data.options}
           onSelect={(raw) => {
@@ -168,14 +261,77 @@ export default function Metric1Page() {
         />
       )}
 
-      {phase === "analyzing" && <AnalysisProgress steps={stream.steps} />}
+      {phase === "saving_option" && (
+        <WorkingAnimation
+          compact
+          title="Applying selected option"
+          phrases={[
+            "Saving option to PDDL problem…",
+            "Preparing analysis pipeline…",
+          ]}
+        />
+      )}
+
+      {phase === "analyzing" && !analyzeError && (
+        <WorkingAnimation
+          compact
+          title="Computing final result"
+          phrases={[
+            "Re-running planner with selected option…",
+            "Validating candidate solutions…",
+            "Generating natural-language explanation…",
+            "Mapping failures back to CVEs…",
+            "Wrapping up — finalizing results…",
+          ]}
+        />
+      )}
+
+      {phase === "analyzing" && analyzeError && (
+        <div className="rounded-md border border-red-300 bg-red-50 p-4 text-sm text-red-900">
+          <div className="font-medium">
+            Analysis failed at step: {analyzeError.step}
+          </div>
+          <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words text-xs">
+            {analyzeError.message}
+          </pre>
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              onClick={() => setPhase("heuristic")}
+              className="rounded-md border border-red-300 bg-white px-3 py-1.5 text-xs font-medium text-red-900 hover:bg-red-100"
+            >
+              Pick different heuristic / option
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                stream.start();
+              }}
+              className="rounded-md bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700"
+            >
+              Retry analyze
+            </button>
+          </div>
+        </div>
+      )}
 
       {phase === "results" && results.data && (
-        <ResultsView
-          explanation={results.data.explanation}
-          cves={results.data.cves}
-          failures={results.data.failures}
-        />
+        <>
+          <ResultsView
+            explanation={results.data.explanation}
+            cves={results.data.cves}
+            failures={results.data.failures}
+          />
+          <div className="flex justify-end">
+            <Link
+              to="/acg/metric2"
+              className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
+            >
+              Continue to Metric 2
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </>
       )}
     </div>
   );
@@ -268,15 +424,12 @@ function ReviewPanel({
   );
 }
 
-function GraphLegend({ showFailure }: { showFailure: boolean }) {
+function GraphLegend({ showFailure: _showFailure }: { showFailure: boolean }) {
   return (
     <div className="flex flex-wrap gap-4 text-[11px] text-muted-foreground pt-1">
       <LegendDot color="#22c55e" label="Optimal attack path" />
       <LegendDot color="#3b82f6" label="Goal node" />
       <LegendDot color="#ef4444" label="Exploited CVEs" />
-      {showFailure && (
-        <LegendDot color="#ef4444" label="All paths to goal fail (option blocks these CVEs)" />
-      )}
     </div>
   );
 }

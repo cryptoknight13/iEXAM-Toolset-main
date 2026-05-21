@@ -7,11 +7,15 @@ via subprocess. No FastAPI imports.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any, Iterator, Literal
+
+log = logging.getLogger("acg.metric1")
 
 from api.core.config import (
     DATA_DIR,
@@ -48,7 +52,7 @@ STEP_SCRIPTS = [
     ("cves", METRIC1_DIR / "extract_cves.py", METRIC1_DIR),
 ]
 
-SUBPROCESS_TIMEOUT = 120
+SUBPROCESS_TIMEOUT = 1800
 STDERR_TAIL_BYTES = 4096
 
 
@@ -80,6 +84,9 @@ def _run_step(step: str, script: Path, cwd: Path | None = None,
         existing = env.get("PYTHONPATH", "")
         backend = str(REPO_ROOT / "Backend")
         env["PYTHONPATH"] = f"{backend}{os.pathsep}{existing}" if existing else backend
+    log.info("metric1 step %r: launching %s (cwd=%s, timeout=%ss)",
+             step, script, cwd, SUBPROCESS_TIMEOUT)
+    started = time.monotonic()
     try:
         proc = subprocess.run(
             [sys.executable, str(script)],
@@ -91,10 +98,24 @@ def _run_step(step: str, script: Path, cwd: Path | None = None,
             timeout=SUBPROCESS_TIMEOUT,
         )
     except subprocess.TimeoutExpired as exc:
+        elapsed = time.monotonic() - started
+        partial_out = (exc.stdout or b"").decode("utf-8", "replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+        partial_err = (exc.stderr or b"").decode("utf-8", "replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
+        log.error("metric1 step %r TIMEOUT after %.1fs (limit %ss)\n"
+                  "--- partial stdout tail ---\n%s\n"
+                  "--- partial stderr tail ---\n%s",
+                  step, elapsed, SUBPROCESS_TIMEOUT,
+                  partial_out[-4000:], partial_err[-4000:])
         raise Metric1ScriptError(
             f"Metric 1 step '{step}' timed out after {SUBPROCESS_TIMEOUT}s",
             details={"step": step, "error": "timeout"},
         ) from exc
+    elapsed = time.monotonic() - started
+    log.info("metric1 step %r finished rc=%d in %.2fs", step, proc.returncode, elapsed)
+    if proc.stdout:
+        log.info("metric1 step %r stdout (last 4KB):\n%s", step, proc.stdout[-4000:])
+    if proc.stderr:
+        log.info("metric1 step %r stderr (last 4KB):\n%s", step, proc.stderr[-4000:])
     if proc.returncode != 0:
         raise Metric1ScriptError(
             f"Metric 1 step '{step}' exited {proc.returncode}",
