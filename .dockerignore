@@ -1,0 +1,45 @@
+# Repo cruft
+.git
+.gitignore
+.github
+.claude
+.clauditor
+.vscode
+.idea
+*.md
+!README.md
+
+# Local Python virtualenv
+.iEXAM
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+.mypy_cache
+
+# Node
+web/node_modules
+web/dist
+
+# Prebuilt macOS planner binaries (Dockerfile rebuilds these for Linux)
+Backend/downward/builds
+Backend/forbiditerative/builds
+Backend/forbiditerative/forbiditerative/builds
+Backend/VAL/build
+
+# Workspace state (wiped by entrypoint anyway, no need to copy in)
+Backend/pages/data/*.json
+Backend/pages/data/goal.txt
+Backend/pddl/*.pddl
+Backend/pages/_build_plan/results
+Backend/pages/_metric1/metric1_output
+Backend/pages/_metric2/metric2_output
+Backend/pages/_metric2/data/goal*.txt
+
+# Logs
+Logs/*.log
+Logs/*.txt
+
+# Env (passed in via env_file at runtime, not baked into image)
+.env
+.venv

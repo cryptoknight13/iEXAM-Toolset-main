@@ -1,9 +1,20 @@
 import os
+import platform
 import subprocess
 import logging
 from pathlib import Path
 
 CURR_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def _val_binary():
+    """Resolve VAL Validate binary path for the current platform."""
+    override = os.environ.get("VAL_BIN_PATH")
+    if override:
+        return override
+    arch_dir = 'linux64' if platform.system() == 'Linux' else 'macos64'
+    return os.path.join(CURR_DIR, '..', '..', 'VAL', 'build', arch_dir,
+                        'Release', 'bin', 'Validate')
 
 # Configure logging
 logging.basicConfig(
@@ -23,7 +34,7 @@ def validate_plan(domain_file, problem_file, plan_file):
         logging.info(f"Plan file: {plan_file}")
 
         # Command to run VAL
-        VAL_file_path = os.path.join(CURR_DIR, "../../VAL/build/macos64/Release/bin/Validate")
+        VAL_file_path = _val_binary()
         command = [VAL_file_path, domain_file, problem_file, plan_file]
         logging.info(f"Running command: {' '.join(command)}")
 

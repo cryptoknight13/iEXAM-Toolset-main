@@ -9,7 +9,7 @@ def validate_plan(domain_path, problem_path, plan_path, results_folder):
     Validates the plan and saves the validation results in the results folder.
     """
     print(f"Validating with domain: {domain_path}, problem: {problem_path}, plan: {plan_path}")
-    val_path = os.path.join(utils.get_project_root(), '../../VAL/build/macos64/Release/bin/Validate')
+    val_path = utils.get_validate_binary()
     print(f"Using Validate binary at: {val_path}")
 
     # Ensure files exist

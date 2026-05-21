@@ -12,7 +12,7 @@ def _dec_cost(m):
 
 def validate_plan(domain_path, problem_path, plan_path):
 	print('Validating ...')
-	val_path = os.path.join(utils.get_project_root(), '../../VAL/build/macos64/Release/bin/Validate')
+	val_path = utils.get_validate_binary()
 	val_plan_cmd = [val_path, '-vv', domain_path, problem_path, plan_path]
 	result = subprocess.run(val_plan_cmd, stdout=subprocess.PIPE, text=True)
 

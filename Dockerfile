@@ -1,60 +1,98 @@
-# FROM node:20-alpine AS frontend_build
-# WORKDIR /frontend
-# COPY Frontend/package.json Frontend/package-lock.json ./
-# RUN npm ci
-# COPY Frontend/ ./
-# RUN npm run build
+# syntax=docker/dockerfile:1.6
+#
+# API image: FastAPI service + Backend/pages planner pipelines.
+#
+# Two-stage build:
+#   1. planner-builder — heavy toolchain (g++, cmake, python-dev) used only
+#      to compile the vendored Fast Downward and ForbidIterative binaries.
+#   2. runtime — slim Python image with the compiled binaries copied in,
+#      pip deps installed, api/ + Backend/ source mounted, uvicorn on 8000.
 
-# FROM python:3.12-slim
-# WORKDIR /app
+# ────────────────────────────── stage 1 ──────────────────────────────
+FROM python:3.12-slim AS planner-builder
 
-# # needed because main.py runs reset_metrics.sh using bash
-# RUN apt-get update && apt-get install -y --no-install-recommends bash && rm -rf /var/lib/apt/lists/*
+ENV DEBIAN_FRONTEND=noninteractive
 
-# RUN mkdir -p /app/Logs
+# Install toolchain in two passes so peak memory during dpkg unpack stays
+# low (Docker Desktop defaults to ~2 GB which is too tight for one big
+# apt-get pulling ~500 MB of packages). build-essential already provides
+# gcc, g++, make, libc-dev — no need to list them separately. python3-dev
+# and git are not required by the planner builds.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates build-essential \
+    && rm -rf /var/lib/apt/lists/*
 
-# COPY requirements.txt .
-# RUN pip install --no-cache-dir -r requirements.txt
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        cmake \
+    && rm -rf /var/lib/apt/lists/*
 
-# COPY . .
+WORKDIR /build
 
-# # Put frontend build exactly where FastAPI expects it: BASE_DIR/Frontend/build
-# COPY --from=frontend_build /frontend/build /app/Frontend/build
+# Copy only the planner sources so changes to api/ / web/ don't invalidate
+# this layer (~minutes of CMake/g++ work).
+COPY Backend/downward         ./Backend/downward
+COPY Backend/forbiditerative  ./Backend/forbiditerative
+COPY Backend/VAL              ./Backend/VAL
 
-# RUN sed -i 's/\r//' reset_metrics.sh
-# RUN chmod +x reset_metrics.sh
-# EXPOSE 8000
-# CMD ["python", "-m", "uvicorn", "Server.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Wipe any prebuilt macOS Mach-O artifacts shipped in the repo, then build
+# fresh Linux binaries for both the planners and VAL.
+RUN rm -rf Backend/downward/builds Backend/forbiditerative/builds \
+    && cd Backend/downward         && ./build.py release \
+    && cd /build/Backend/forbiditerative && ./build.py release
 
-FROM python:3.11-slim
+# Build VAL into Backend/VAL/build/linux64/Release/bin/Validate to mirror
+# the macos64 layout the codebase already references.
+RUN rm -rf /build/Backend/VAL/build/linux64 \
+    && cmake -S /build/Backend/VAL -B /build/Backend/VAL/build/linux64/Release \
+             -DCMAKE_BUILD_TYPE=Release \
+    && cmake --build /build/Backend/VAL/build/linux64/Release \
+             -j"$(nproc)" --target Validate \
+    && test -x /build/Backend/VAL/build/linux64/Release/bin/Validate
+
+# ────────────────────────────── stage 2 ──────────────────────────────
+FROM python:3.12-slim AS runtime
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONPATH=/app/Backend
+
+# Runtime needs libstdc++ (for the compiled planner binaries) plus a few
+# small utilities the planner driver shells out to.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libstdc++6 ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
-# ── Install Node.js ──────────────────────────────────────────────────────────
-RUN apt-get update && \
-    apt-get install -y nodejs npm bash && \
-    rm -rf /var/lib/apt/lists/*
-
-# ── Frontend: install deps & build ──────────────────────────────────────────
-COPY Frontend/package*.json ./Frontend/
-RUN cd Frontend && npm install
-
-COPY Frontend/ ./Frontend/
-RUN cd Frontend && npm run build
-
-# ── Python dependencies ──────────────────────────────────────────────────────
-COPY requirements.txt .
+# Python deps first for layer caching.
+COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-# ── Copy all source (preserve structure exactly) ─────────────────────────────
-COPY Backend/ ./Backend/
-COPY Server/  ./Server/
+# Application code.
+COPY api      ./api
+COPY Backend  ./Backend
+COPY input_data ./input_data
 
-# ── Runtime directories & files (mirrors start.sh) ───────────────────────────
-RUN mkdir -p Logs && touch Logs/log.txt && \
-    mkdir -p Backend/pages/data
+# Pull in freshly built planner binaries from stage 1.
+COPY --from=planner-builder /build/Backend/downward/builds         ./Backend/downward/builds
+COPY --from=planner-builder /build/Backend/forbiditerative/builds  ./Backend/forbiditerative/builds
+# VAL Validate ELF built for Linux; macOS Mach-O copy stays in the source
+# tree for host-mode dev but is not used inside the container.
+COPY --from=planner-builder /build/Backend/VAL/build/linux64       ./Backend/VAL/build/linux64
 
-# ── Skip browser auto-open inside container ───────────────────────────────────
-ENV DOCKER_ENV=1
+# Mirror the symlink start.sh creates so plan_topk can find the binary at
+# Backend/forbiditerative/forbiditerative/builds (inner package path).
+RUN ln -s ../builds Backend/forbiditerative/forbiditerative/builds
+
+# Wipe stale workspace state on container start so the sidebar boots locked.
+# Same paths start.sh cleans for local dev.
+COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh \
+    && mkdir -p Logs Backend/pages/data Backend/pddl Backend/pages/_build_plan \
+                Backend/pages/_metric2/data
 
 EXPOSE 8000
-CMD ["uvicorn", "Server.main:app", "--host", "0.0.0.0", "--port", "8000"]
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
