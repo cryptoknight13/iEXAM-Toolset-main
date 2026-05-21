@@ -102,7 +102,6 @@ def clear_folder(folder_path):
 def main():
     # Clear all previous outputs before starting
     folders_to_clear = [
-        os.path.join(utils.get_project_root(), 'metric1_output', 'solutions', 'soldomain'),
         os.path.join(utils.get_project_root(), 'metric1_output', 'solutions', 'solDomain'),
         os.path.join(utils.get_project_root(), 'metric1_output', 'plans'),
         os.path.join(utils.get_project_root(), 'metric1_output', 'results', 'validations'),

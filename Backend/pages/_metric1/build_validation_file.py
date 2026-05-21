@@ -42,7 +42,7 @@ def main():
     original_problem_file = os.path.join(utils.get_project_root(), 'metric1_output', 'solutions', 'original_problem_file.pddl')
     
     # Folder containing problem files
-    soldomain_folder = os.path.join(utils.get_project_root(), 'metric1_output', 'solutions', 'soldomain')
+    soldomain_folder = os.path.join(utils.get_project_root(), 'metric1_output', 'solutions', 'solDomain')
     
     # Folder to store generated plans
     plans_output_folder = os.path.join(utils.get_project_root(), 'metric1_output', 'plans')
