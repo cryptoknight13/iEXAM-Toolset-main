@@ -9,6 +9,15 @@ interface Props {
   failures?: Failure[];
 }
 
+const EXPLANATION_MODEL = "nvidia/llama-3.3-nemotron-super-49b-v1.5";
+
+function stripExplanationPrefix(text: string): string {
+  return text.replace(
+    /^\s*(?:generated\s+explanation|explanation)\s*:\s*/i,
+    "",
+  );
+}
+
 export function ResultsView({ explanation, cves, failures = [] }: Props) {
   return (
     <div className="space-y-4">
@@ -35,9 +44,14 @@ export function ResultsView({ explanation, cves, failures = [] }: Props) {
         </section>
       )}
       <section>
-        <h3 className="text-sm font-semibold mb-2">Explanation</h3>
+        <div className="flex items-baseline justify-between mb-2 gap-3">
+          <h3 className="text-sm font-semibold">Explanation</h3>
+          <span className="text-[10px] text-muted-foreground font-mono truncate">
+            {EXPLANATION_MODEL} generated explanation
+          </span>
+        </div>
         <pre className="text-sm whitespace-pre-wrap bg-muted/30 rounded-md p-3">
-          {explanation}
+          {stripExplanationPrefix(explanation)}
         </pre>
       </section>
       <section>

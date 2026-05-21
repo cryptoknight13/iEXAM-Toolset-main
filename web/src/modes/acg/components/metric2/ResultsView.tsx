@@ -1,5 +1,14 @@
 import type { M2PlanStep } from "@/modes/acg/lib/api";
 
+const EXPLANATION_MODEL = "nvidia/llama-3.3-nemotron-super-49b-v1.5";
+
+function stripExplanationPrefix(text: string): string {
+  return text.replace(
+    /^\s*(?:generated\s+explanation|explanation)\s*:\s*/i,
+    "",
+  );
+}
+
 interface Props {
   explanation: string;
   initialPlan: M2PlanStep[];
@@ -56,11 +65,18 @@ export function ResultsView({
       )}
 
       <section>
-        <h3 className="text-sm font-semibold mb-2">
-          Why the cost changed
-        </h3>
+        <div className="flex items-baseline justify-between mb-2 gap-3">
+          <h3 className="text-sm font-semibold">
+            Why the cost changed?
+          </h3>
+          <span className="text-[10px] text-muted-foreground font-mono truncate">
+            {EXPLANATION_MODEL} generated explanation
+          </span>
+        </div>
         <pre className="text-sm whitespace-pre-wrap bg-muted/30 rounded-md p-3">
-          {explanation || "No explanation generated."}
+          {explanation
+            ? stripExplanationPrefix(explanation)
+            : "No explanation generated."}
         </pre>
       </section>
     </div>
