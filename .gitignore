@@ -47,3 +47,8 @@ web/node_modules/
 web/dist/
 web/.vite/
 .pytest_cache/
+
+# Third-party planners — fetched by scripts/fetch_planners.sh, not stored here
+Backend/downward/
+Backend/forbiditerative/
+Backend/VAL/

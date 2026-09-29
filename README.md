@@ -7,7 +7,19 @@ The app has two parts:
 - **`api/`** — FastAPI service (port 8000) that drives PDDL generation, planners, and LLM explanation calls.
 - **`web/`** — Vite + React SPA (port 5173 in dev) that consumes the API.
 
-The original codebase under `Backend/` contains the planner scripts and vendored Fast Downward / ForbidIterative sources that `api/` shells out to.
+The original codebase under `Backend/` contains the planner scripts that `api/` shells out to.
+
+### Planners are not stored in this repo
+
+Three third-party planners are needed. `scripts/fetch_planners.sh` fetches
+them into `Backend/` at the exact commits this project is tested with (the
+directories are gitignored):
+
+| Directory | Upstream | Commit |
+| --------- | -------- | ------ |
+| `Backend/downward` | [aibasel/downward](https://github.com/aibasel/downward) | `1ad981d8a` |
+| `Backend/forbiditerative` | [IBM/forbiditerative](https://github.com/IBM/forbiditerative) | `67d2e84bc` |
+| `Backend/VAL` | [KCL-Planning/VAL](https://github.com/KCL-Planning/VAL) | `3c7a1f330` |
 
 ---
 
@@ -19,7 +31,8 @@ The original codebase under `Backend/` contains the planner scripts and vendored
 | ---- | ------- |
 | Python 3.12+ | API + planner scripts |
 | Node.js 20+ and npm | Web build |
-| C++ toolchain (`g++`, `cmake`, `make`) | Build vendored Fast Downward / ForbidIterative binaries |
+| C++ toolchain (`g++`, `cmake`, `make`) | Build Fast Downward / ForbidIterative / VAL |
+| `git` | Fetch the planner sources |
 | `lsof` | `start.sh` uses it to free ports |
 
 macOS:
@@ -43,27 +56,29 @@ sudo apt install -y python3.12 python3.12-venv python3-pip nodejs npm \
 
 This creates the `.iEXAM/` virtualenv, runs `pip install -r requirements.txt`, and runs `npm install` inside `web/`.
 
-### 3. Build the planner binaries (one-time)
-
-Pre-built binaries shipped in the repo are macOS Mach-O — they will not run on Linux or in Docker. Rebuild from source:
+### 3. Fetch and build the planners (one-time)
 
 ```bash
-cd Backend/downward && ./build.py release && cd -
-cd Backend/forbiditerative && ./build.py release && cd -
+./scripts/fetch_planners.sh --build
 ```
+
+This clones Fast Downward, ForbidIterative and VAL at the pinned commits into
+`Backend/`, then compiles them for your machine (~5-10 min). To re-fetch,
+delete the directory and run the script again.
 
 ### 4. Configure environment
 
 Create `.env` at the repo root:
 
 ```env
-# Pick one — both work because the OpenAI Python client is used for either
-OPENAI_API_KEY=sk-...
-# or, to use NVIDIA Build:
-# NVIDIA_API_KEY=nvapi-...
+NVIDIA_API_KEY=nvapi-...
+# Optional overrides (defaults shown):
 # LLM_BASE_URL=https://integrate.api.nvidia.com/v1
-# LLM_MODEL=meta/llama-3.3-70b-instruct
+# LLM_MODEL=nvidia/nemotron-3-ultra-550b-a55b
 ```
+
+`cp .env.example .env` gives you a starting file. Any OpenAI-compatible
+endpoint works: set `LLM_BASE_URL`, `LLM_MODEL` and `OPENAI_API_KEY` instead.
 
 ### 5. Run
 
@@ -141,10 +156,12 @@ iEXAM-Toolset/
 │   └── src/modes/acg/         # ACG-mode pages and components
 ├── Backend/
 │   ├── pages/                 # PDDL generation + planner orchestration scripts
-│   ├── downward/              # Vendored Fast Downward (build before use)
-│   ├── forbiditerative/       # Vendored ForbidIterative (build before use)
+│   ├── downward/              # Fast Downward (fetched by scripts/fetch_planners.sh)
+│   ├── forbiditerative/       # ForbidIterative (fetched)
+│   ├── VAL/                   # VAL plan validator (fetched)
 │   └── pddl/                  # Generated PDDL files (cleared by start.sh)
 ├── input_data/                # Sample networks
+├── scripts/fetch_planners.sh  # Fetch (and optionally build) the planners
 ├── Logs/log.txt               # All backend logging
 ├── start.sh                   # Dev launcher (kills ports, wipes state, starts api + web)
 ├── install-dependencies.sh    # One-time setup
@@ -165,18 +182,14 @@ A two-service compose stack is provided:
 ### Run
 
 ```bash
-# Put your LLM key in .env at the repo root:
-#   OPENAI_API_KEY=sk-...
-# or:
-#   NVIDIA_API_KEY=nvapi-...
-#   LLM_BASE_URL=https://integrate.api.nvidia.com/v1
-#   LLM_MODEL=meta/llama-3.3-70b-instruct
+./scripts/fetch_planners.sh     # planner sources (no --build: the image compiles them)
+cp .env.example .env            # then set NVIDIA_API_KEY
 
 docker compose up --build
 # open http://localhost:8080
 ```
 
-First build takes several minutes because the planners are compiled from source inside the `planner-builder` stage. Subsequent builds reuse that layer.
+First build takes several minutes because the planners are compiled from source inside the `planner-builder` stage. The build fails with `COPY Backend/downward: not found` if you skipped `fetch_planners.sh`. Subsequent builds reuse that layer.
 
 > **Docker Desktop memory.** The `planner-builder` stage installs a C++ toolchain and compiles Fast Downward + ForbidIterative. Default Docker Desktop memory (2 GB) will OOM with `failed to solve: ResourceExhausted ... cannot allocate memory`. Raise it to **≥ 6 GB** in Docker Desktop → Settings → Resources → Memory before running `docker compose up --build`.
 
@@ -202,6 +215,15 @@ The api is published on `8000:8000` for debugging — `curl http://localhost:800
 
 - **Sidebar stays unlocked across pages.** `./start.sh` must wipe `Backend/pages/data/*`, `Backend/pddl/*`, and `Backend/pages/_build_plan/results/`. If you started the server manually with `uvicorn`, run those `rm` lines yourself or use `start.sh`.
 - **`./start.sh` says ERROR: virtualenv .iEXAM not found.** Run `./install-dependencies.sh` first.
-- **`forbiditerative` planner errors.** Check that `Backend/forbiditerative/builds/release/bin/downward` exists and is executable on your platform. Rebuild it (see step 3 above).
+- **`forbiditerative` planner errors.** Check that `Backend/forbiditerative/builds/release/bin/downward` exists and is executable on your platform. Rebuild it with `./scripts/fetch_planners.sh --build` (delete `Backend/forbiditerative` first to re-fetch).
 - **LLM call fails with `LLMNotConfigured`.** No API key in environment. Set `OPENAI_API_KEY` (or `NVIDIA_API_KEY` + `LLM_BASE_URL` + `LLM_MODEL`) in `.env` and restart.
 - **Port 8000 or 5173 busy.** `start.sh` already kills holders; if it warns "port still busy", find and kill the PID manually: `lsof -ti :8000 | xargs kill -9`.
+
+---
+
+## Hugging Face Space
+
+The public demo (<https://huggingface.co/spaces/CryptoKnight007/i-EXAM>) runs
+a single-container variant of this app (FastAPI serving the built SPA on port
+7860). Its source and deploy instructions live in
+[cryptoknight13/iEXAM-Toolset-hf](https://github.com/cryptoknight13/iEXAM-Toolset-hf).
