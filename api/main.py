@@ -10,8 +10,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from api.core.errors import install_exception_handlers
 from api.core.logging import setup_logging
-from api.routes import health
+from api.routes import health, logs
 from api.routes.acg import metric1 as acg_metric1
+from api.routes.acg import metric2 as acg_metric2
 from api.routes.acg import pddl as acg_pddl
 from api.routes.acg import plan as acg_plan
 from api.routes.acg import start as acg_start
@@ -29,10 +30,12 @@ def create_app() -> FastAPI:
     )
     install_exception_handlers(app)
     app.include_router(health.router)
+    app.include_router(logs.router)
     app.include_router(acg_start.router)
     app.include_router(acg_pddl.router)
     app.include_router(acg_plan.router)
     app.include_router(acg_metric1.router)
+    app.include_router(acg_metric2.router)
     return app
 
 

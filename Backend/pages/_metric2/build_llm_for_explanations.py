@@ -22,13 +22,84 @@ def extract_plan_cost(plan_file):
         print(f"Error reading plan cost from {plan_file}: {e}")
     return "N/A"
 
+def _load_selected_option_atoms():
+    """Read user_selected_option.txt and return list of atom strings inside the set."""
+    project_root = utils.get_project_root()
+    path = os.path.join(project_root, 'data', 'user_selected_option.txt')
+    if not os.path.isfile(path):
+        return []
+    try:
+        with open(path, 'r') as f:
+            raw = f.read().strip()
+    except Exception:
+        return []
+    if not raw:
+        return []
+    # File content looks like a python repr of a set, e.g.
+    #   {'has-...-foo', 'has-...-bar'}
+    try:
+        import ast
+        parsed = ast.literal_eval(raw)
+        if isinstance(parsed, (set, frozenset, list, tuple)):
+            return [str(a).strip() for a in parsed if str(a).strip()]
+    except Exception:
+        pass
+    # Fallback: strip braces and split on commas
+    inner = raw.strip().lstrip('{').rstrip('}')
+    return [a.strip().strip("'").strip('"') for a in inner.split(',') if a.strip()]
+
+
+def _load_cve_value_index():
+    """Build {pddl-safe-value: cve-id} so the LLM can resolve atoms back to CVEs."""
+    project_root = utils.get_project_root()
+    cve_path = os.path.join(project_root, 'data', 'cve-data.json')
+    if not os.path.isfile(cve_path):
+        return {}
+    try:
+        import json
+        with open(cve_path, 'r') as f:
+            cve = json.load(f)
+    except Exception:
+        return {}
+
+    from handler import curate  # same tokens the PDDL generator emitted
+
+    index = {}
+    for cid, entry in cve.items():
+        for tok in curate.pddl_cve_values(entry):
+            index[tok] = cid
+    return index
+
+
+def _resolve_atoms_to_cves(atoms):
+    """For each atom, try to match its trailing value(s) against the CVE value index."""
+    cve_index = _load_cve_value_index()
+    resolved = []  # list of (atom, [matched_cve_ids])
+    for atom in atoms:
+        matched = []
+        # Each token is a hyphenated PDDL-safe string. Try suffix matches.
+        tokens = atom.split()
+        for token in tokens:
+            if token in cve_index:
+                matched.append(cve_index[token])
+        # Deduplicate preserving order
+        seen = set()
+        unique = []
+        for c in matched:
+            if c not in seen:
+                seen.add(c)
+                unique.append(c)
+        resolved.append((atom, unique))
+    return resolved
+
+
 def generate_explanations(validation_file, prompt_file, temp_combined_file, output_file,
                           initial_plan_file=None, final_plan_file=None):
     """
     Convert a single option from a specific validation file into natural language using build_explanation.py and build_api,
     and save the result in a debug output file.
     """
-    
+
     # Check if the validation file exists
     if not os.path.isfile(validation_file):
         print(f"Error: {validation_file} does not exist.")
@@ -64,9 +135,31 @@ def generate_explanations(validation_file, prompt_file, temp_combined_file, outp
         print(f"An error occurred while reading the prompt file: {e}")
         return
 
-    # Add cost info to the prompt
+    # Build "selected option" context — the FULL set of atoms the user enforced,
+    # mapped back to CVE IDs where possible.  Validation files only ever surface
+    # the FIRST failed precondition, so without this context the LLM would only
+    # mention one CVE even when the option enforces several.
+    selected_atoms = _load_selected_option_atoms()
+    option_lines = []
+    if selected_atoms:
+        resolved = _resolve_atoms_to_cves(selected_atoms)
+        option_lines.append("Selected Option Atoms (ALL of these were flipped to enforce the configuration change):")
+        for atom, cves in resolved:
+            if cves:
+                option_lines.append(f"  - {atom}  -> related CVE(s): {', '.join(cves)}")
+            else:
+                option_lines.append(f"  - {atom}")
+        option_lines.append(
+            "Note: the validation trace below reports only the FIRST failed precondition "
+            "encountered by the planner, but ALL of the atoms listed above were modified as "
+            "part of this option. The explanation MUST acknowledge every CVE listed above, "
+            "not just the one named in the validation trace."
+        )
+    option_context = ("\n".join(option_lines) + "\n") if option_lines else ""
+
+    # Add cost info + option context to the prompt
     cost_context = f"Initial Plan Cost: {initial_cost}\nFinal Plan Cost: {final_cost}\n"
-    combined_prompt = cost_context + prompt_template
+    combined_prompt = cost_context + option_context + prompt_template
 
     # Combine explanations with the prompt
     try:
@@ -78,16 +171,17 @@ def generate_explanations(validation_file, prompt_file, temp_combined_file, outp
         print(f"An error occurred while writing to the temporary file: {e}")
         return
 
-    # Generate the explanation
-    try:
-        explanation = process_explanation_file(temp_combined_file)
-        if explanation is None:
-            print("No explanation generated.")
-            explanation = "No explanation generated."
-        print(f"Generated explanation: {explanation}")
-    except Exception as e:
-        print(f"An error occurred while generating the explanation: {e}")
-        return
+    # Generate the explanation. Do NOT swallow exceptions — propagate so the
+    # caller's subprocess exits non-zero and the SSE stream surfaces the
+    # actual upstream error (missing API key, 401, network drop) instead of
+    # silently writing a stub "No explanation generated." line.
+    explanation = process_explanation_file(temp_combined_file)
+    if explanation is None:
+        raise RuntimeError(
+            "process_explanation_file returned None — LLM call produced no "
+            "content."
+        )
+    print(f"Generated explanation: {explanation}")
 
     # Save the explanation to the output file
     try:

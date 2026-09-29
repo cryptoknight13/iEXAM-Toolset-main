@@ -57,7 +57,7 @@ export function Sidebar() {
       to: `/${mode}/metric2`,
       label: "Metric 2",
       icon: BarChart3,
-      disabledReason: "Available after a plan exists",
+      disabledReason: metric1DisabledReason,
     },
   ];
 

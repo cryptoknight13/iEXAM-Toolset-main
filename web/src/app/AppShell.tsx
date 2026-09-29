@@ -11,7 +11,7 @@ export function AppShell() {
         <Header />
         <div className="flex-1 flex overflow-hidden">
           <Sidebar />
-          <main className="flex-1 overflow-auto p-6">
+          <main className="flex-1 overflow-auto px-12 py-6">
             <Outlet />
           </main>
         </div>

@@ -1,7 +1,7 @@
 import json
 import os
-import re
 import shutil
+import sys
 
 # Load JSON files
 curr_dir = os.path.dirname(os.path.abspath(__file__))
@@ -28,19 +28,14 @@ with open(os.path.join(data_dir, "cve-in-node.json")) as f:
 with open(os.path.join(data_dir, "cve-data.json")) as f:
     cve_data = json.load(f)
 
-# Helper function to format strings for PDDL
-def format_for_pddl(value):
-    return value.replace(" ", "-").replace(".", "-dot-").lower()
+# Token formatting, the CVE-field subset and node naming are shared with the
+# API generator via handler/curate.py so both emit identical PDDL.
+sys.path.insert(0, os.path.join(curr_dir, "..", "handler"))
+import curate  # noqa: E402
 
-# Helper function to group keys with similar prefixes
-def group_keys(data):
-    grouped = {}
-    for key, value in data.items():
-        base_key = re.sub(r'\d+$', '', key)  # Remove trailing numbers
-        if base_key not in grouped:
-            grouped[base_key] = []
-        grouped[base_key].append((key, value))
-    return grouped
+format_for_pddl = curate.pddl_token
+group_keys = curate.pddl_cve_fields
+node_tok = curate.node_tokens(node_data)
 
 # Helper function to determine if a node is directly connected to the attacker
 def get_nodes_directly_connected_to_attacker():
@@ -77,7 +72,7 @@ def generate_domain_pddl():
 
     # Add predicates for direct access to nodes directly connected to n0
     for node_id in directly_connected_nodes:
-        domain_content += f"      (has-access-to-{format_for_pddl(node_data[node_id]['name'])}-node ?node - node ?atk - adversary)\n"
+        domain_content += f"      (has-access-to-{node_tok[node_id]}-node ?node - node ?atk - adversary)\n"
 
     # Add predicates for CVEs with unique suffixes
     for node_id, cves in cve_in_node.items():
@@ -97,8 +92,8 @@ def generate_domain_pddl():
     for edge_id, (source, target) in connectivity_edge.items():
         if source == "n0":  # Skip edges originating from the attacker
             continue
-        source_name = format_for_pddl(node_data[source]["name"])
-        target_name = format_for_pddl(node_data[target]["name"])
+        source_name = node_tok[source]
+        target_name = node_tok[target]
         domain_content += f"""
 (:action connectivity-edge-between-{source_name}-and-{target_name}
     :parameters (?node1 - node ?node2 - node)
@@ -115,7 +110,7 @@ def generate_domain_pddl():
 
     # Add attacker access actions for nodes directly connected to n0
     for node_id in directly_connected_nodes:
-        node_name = format_for_pddl(node_data[node_id]["name"])
+        node_name = node_tok[node_id]
         domain_content += f"""
 (:action attacker-has-access-to-{node_name}
     :parameters (?node - node ?atk - adversary)
@@ -126,10 +121,10 @@ def generate_domain_pddl():
 
     # Add CVE exploitation actions for all nodes
     for node_id, cves in cve_in_node.items():
-        target_name = format_for_pddl(node_data[node_id]["name"])
+        target_name = node_tok[node_id]
         source_nodes = get_source_nodes(node_id)  # Get all source nodes for the current node
         for source_node in source_nodes:
-            source_name = format_for_pddl(node_data[source_node]["name"])
+            source_name = node_tok[source_node]
             for cve_index, cve_id in enumerate(cves, start=1):
                 cve = cve_data[cve_id]
                 grouped_keys = group_keys(cve)
@@ -190,7 +185,8 @@ def generate_problem_pddl():
     # Add nodes and CVE-related objects (excluding attacker node)
     for node_id, attributes in node_data.items():
         if node_id != "n0":  # Exclude attacker node
-            problem_content += f"        {format_for_pddl(attributes['name'])} - node\n"
+            problem_content += f"        {node_tok[node_id]} - node\n"
+    seen_objects: set[tuple[str, str]] = set()
     for node_id, cves in cve_in_node.items():
         for cve_index, cve_id in enumerate(cves, start=1):
             cve = cve_data[cve_id]
@@ -198,17 +194,22 @@ def generate_problem_pddl():
             for base_key, items in grouped_keys.items():
                 if base_key in ["function", "struct", "driver", "system", "cause"]:  # Exclude capability
                     for key_index, (_, value) in enumerate(items, start=1):
-                        problem_content += f"        {format_for_pddl(value)} - {base_key}\n"
+                        formatted = format_for_pddl(value)
+                        key = (base_key, formatted)
+                        if key in seen_objects:
+                            continue
+                        seen_objects.add(key)
+                        problem_content += f"        {formatted} - {base_key}\n"
     problem_content += "        attacker1 - adversary\n    )\n\n    (:init\n"
 
     # Add initial conditions (excluding attacker-related `has-service-up-n0`)
     for node_id in node_data:
         if node_id != "n0":  # Exclude (has-service-up-n0 attacker)
-            problem_content += f"        (has-service-up-{node_id} {format_for_pddl(node_data[node_id]['name'])})\n"
+            problem_content += f"        (has-service-up-{node_id} {node_tok[node_id]})\n"
     problem_content += "        (has-attacker attacker1)\n"
     for edge_id, (source, target) in connectivity_edge.items():
         if source != "n0" and target != "n0":  # Exclude attacker-related edges
-            problem_content += f"        (can-ping {format_for_pddl(node_data[source]['name'])} {format_for_pddl(node_data[target]['name'])})\n"
+            problem_content += f"        (can-ping {node_tok[source]} {node_tok[target]})\n"
     for node_id, cves in cve_in_node.items():
         for cve_index, cve_id in enumerate(cves, start=1):
             cve = cve_data[cve_id]
@@ -222,7 +223,7 @@ def generate_problem_pddl():
     problem_content += "    )\n\n    (:goal\n        (and\n"
     for node_id in node_data:
         if node_data[node_id]["name"] != "Attacker":
-            problem_content += f"            (exploited-{node_id} {format_for_pddl(node_data[node_id]['name'])})\n"
+            problem_content += f"            (exploited-{node_id} {node_tok[node_id]})\n"
     problem_content += "        )\n    )\n)"
     return problem_content
 

@@ -1,4 +1,9 @@
 import json
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "handler"))
+import curate  # noqa: E402
 
 NODE_DATA_PATH = "../data/node-data.json"
 GOAL_TXT_PATH = "data/goal.txt"
@@ -7,11 +12,14 @@ GOAL_PDDL_PATH = "data/goal-pddl.txt"
 def load_node_mapping(node_data_path):
     with open(node_data_path, "r") as f:
         node_data = json.load(f)
+    # Keyed by display label ("john (n3)" when hostnames repeat) and by raw
+    # name; the PDDL object is the curated token so it matches NetProblem.pddl.
+    labels = curate.node_labels(node_data)
+    tokens = curate.node_tokens(node_data)
     mapping = {}
     for node_id, info in node_data.items():
-        # Format name to lowercase and replace spaces with hyphens
-        formatted_name = info["name"].lower().replace(" ", "-")
-        mapping[info["name"]] = (node_id, formatted_name)
+        mapping[labels[node_id]] = (node_id, tokens[node_id])
+        mapping.setdefault(info["name"], (node_id, tokens[node_id]))
     return mapping
 
 def generate_goal_pddl(goal_txt_path, mapping):

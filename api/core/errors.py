@@ -61,6 +61,27 @@ class Metric1NoOptionsError(ApiException):
     code = "metric1_no_options"
 
 
+class Metric2PrereqError(ApiException):
+    """Metric 2 needs a saved goal and an optimal plan first."""
+
+    status_code = 409
+    code = "metric2_prereq_missing"
+
+
+class Metric2ScriptError(ApiException):
+    """A Metric 2 subprocess returned a nonzero exit code or timed out."""
+
+    status_code = 500
+    code = "metric2_script_failed"
+
+
+class Metric2NoOptionsError(ApiException):
+    """The Metric 2 options-generation script produced no options."""
+
+    status_code = 404
+    code = "metric2_no_options"
+
+
 def _error_body(code: str, message: str, details: Any | None = None) -> dict[str, Any]:
     return {"error": {"code": code, "message": message, "details": details}}
 

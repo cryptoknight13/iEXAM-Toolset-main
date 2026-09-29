@@ -15,6 +15,7 @@ from api.schemas.acg.start import (
     UploadResponse,
 )
 from api.services.acg import consistency_service, dataset_service, example_service
+from api.services.acg.pddl_service import curate
 
 router = APIRouter(prefix="/api/acg", tags=["acg-start"])
 
@@ -107,10 +108,11 @@ def get_graph() -> GraphPayload:
     cve_in_node = dataset_service.require_slot("cve_in_node")
     cves = dataset_service.require_slot("cves")
 
+    labels = curate.node_labels(nodes)
     graph_nodes = [
         GraphNode(
             id=node_id,
-            label=str(attrs.get("name", node_id)),
+            label=labels[node_id],
             is_attacker=node_id == "n0" or attrs.get("name") == "Attacker",
             cve_count=len(cve_in_node.get(node_id, [])),
             attrs=attrs,

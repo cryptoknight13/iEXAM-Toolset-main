@@ -14,6 +14,9 @@ Produces:
 """
 import os, json, re, argparse
 import shutil
+import sys as _sys
+_sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "handler"))
+import curate  # noqa: E402  # shared node-token / CVE-field curation
 
 def load_json(path):
     with open(path,'r',encoding='utf-8') as fh:
@@ -83,6 +86,9 @@ def main(plan_file="plan.txt", plan_text=None, cwd="."):
         if nm:
             name_to_nid[nm] = nid
         name_to_nid[nid] = nid
+    # PDDL tokens (disambiguated "name-nid" when hostnames repeat).
+    for nid, tok in curate.node_tokens(base_nodes).items():
+        name_to_nid[tok] = nid
 
     # detect attacker id but DO NOT add it automatically
     attacker_nid = name_to_nid.get("attacker") or ("n0" if "n0" in base_nodes else None)

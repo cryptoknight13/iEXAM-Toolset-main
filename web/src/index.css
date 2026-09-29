@@ -51,7 +51,21 @@
 
 @layer base {
   * { @apply border-border; }
+  /* Scale all Tailwind rem-based sizes responsively — bigger fonts on bigger monitors */
+  html {
+    font-size: clamp(16px, 0.4vw + 14px, 20px);
+  }
   body {
     @apply bg-background text-foreground font-sans antialiased;
   }
+}
+
+@keyframes shimmerSlide {
+  0%   { transform: translateX(-120%); }
+  100% { transform: translateX(320%); }
+}
+
+@keyframes fadeInUp {
+  0%   { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
 }

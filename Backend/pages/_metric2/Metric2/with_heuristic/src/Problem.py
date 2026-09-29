@@ -372,6 +372,9 @@ class Problem:
             return []
 
         # List all files starting with "sas_" in the specified directory and create full paths
+        if not os.path.isdir(plans_directory):
+            os.chdir(original_directory)
+            return []
         plan_files = sorted([os.path.join(plans_directory, file) for file in os.listdir(plans_directory) if file.startswith("sas_")])
 
 

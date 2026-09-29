@@ -262,3 +262,87 @@ export interface Metric1StepEvent {
   stderr_tail?: string;
   error?: string | null;
 }
+
+export const Metric2CandidatesSchema = z.object({
+  nodes: z.array(z.string()),
+  goal: z.string().nullable(),
+});
+export type Metric2Candidates = z.infer<typeof Metric2CandidatesSchema>;
+
+export const Metric2OptionSchema = z.object({
+  label: z.string(),
+  raw: z.string(),
+});
+export type Metric2Option = z.infer<typeof Metric2OptionSchema>;
+
+export const Metric2OptionsResponseSchema = z.object({
+  options: z.array(Metric2OptionSchema),
+});
+export type Metric2OptionsResponse = z.infer<typeof Metric2OptionsResponseSchema>;
+
+export const Metric2PlanStepSchema = z.object({
+  index: z.number(),
+  action: z.string(),
+});
+export type Metric2PlanStep = z.infer<typeof Metric2PlanStepSchema>;
+
+export const Metric2PlanHighlightsSchema = z.object({
+  node_ids: z.array(z.string()).default([]),
+  edge_ids: z.array(z.string()).default([]),
+  cve_ids: z.array(z.string()).default([]),
+});
+export type Metric2PlanHighlights = z.infer<typeof Metric2PlanHighlightsSchema>;
+
+export const Metric2InitialPlanResponseSchema = z.object({
+  steps: z.array(Metric2PlanStepSchema).default([]),
+  cost: z.number().nullable().optional(),
+  highlights: Metric2PlanHighlightsSchema.default({
+    node_ids: [],
+    edge_ids: [],
+    cve_ids: [],
+  }),
+});
+export type Metric2InitialPlanResponse = z.infer<typeof Metric2InitialPlanResponseSchema>;
+
+export const Metric2ExplainResponseSchema = z.object({
+  explanation: z.string(),
+});
+export type Metric2ExplainResponse = z.infer<typeof Metric2ExplainResponseSchema>;
+
+export const Metric2ResultsSchema = z.object({
+  explanation: z.string(),
+  initial_plan: z.array(Metric2PlanStepSchema).default([]),
+  final_plan: z.array(Metric2PlanStepSchema).default([]),
+  initial_cost: z.number().nullable().optional(),
+  final_cost: z.number().nullable().optional(),
+  initial_highlights: Metric2PlanHighlightsSchema.default({
+    node_ids: [],
+    edge_ids: [],
+    cve_ids: [],
+  }),
+  final_highlights: Metric2PlanHighlightsSchema.default({
+    node_ids: [],
+    edge_ids: [],
+    cve_ids: [],
+  }),
+});
+export type Metric2Results = z.infer<typeof Metric2ResultsSchema>;
+
+export const Metric2SavedResponseSchema = z.object({ saved: z.boolean() });
+export type Metric2SavedResponse = z.infer<typeof Metric2SavedResponseSchema>;
+
+export type Metric2AnalyzeStep = "options_main" | "options_normalize" | "initial_plan";
+export type Metric2ContinueStep =
+  | "solutions"
+  | "validation"
+  | "explanations"
+  | "final_plan"
+  | "prereq";
+
+export interface Metric2StepEvent {
+  step: Metric2AnalyzeStep | Metric2ContinueStep;
+  status: "started" | "completed" | "error";
+  returncode?: number | null;
+  stderr_tail?: string;
+  error?: string | null;
+}

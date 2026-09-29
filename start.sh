@@ -27,6 +27,22 @@ fi
 mkdir -p Logs
 : > Logs/log.txt
 
+# --- wipe stale workspace state so sidebar starts locked ---
+# Removes uploaded slot files, generated PDDL, cached plan results, and the
+# legacy metric2 goal files so a fresh ./start.sh always begins at the Start
+# page with Plan/Metric1/Metric2 disabled until the user re-runs the flow.
+rm -f Backend/pages/data/connectivity-edge.json \
+      Backend/pages/data/cve-data.json \
+      Backend/pages/data/cve-in-node.json \
+      Backend/pages/data/node-data.json \
+      Backend/pages/data/goal.txt \
+      Backend/pddl/NetDomain.pddl \
+      Backend/pddl/NetProblem.pddl \
+      Backend/pddl/newNetProblem.pddl \
+      Backend/pages/_metric2/data/goal.txt \
+      Backend/pages/_metric2/data/goal-pddl.txt
+rm -rf Backend/pages/_build_plan/results
+
 # --- free ports ---
 # lsof -ti may return multiple PIDs (one per line) when reloader + worker
 # both bind, or when stale processes linger. Kill each individually and

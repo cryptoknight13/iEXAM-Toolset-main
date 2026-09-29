@@ -408,11 +408,19 @@ export function useM1AnalysisStream(): UseM1AnalysisStream {
 async function streamAnalyze(
   onEvent: (e: { event: string; data: any }) => void,
 ): Promise<void> {
-  const res = await fetch("/api/acg/metric1/analyze", { method: "POST" });
+  return streamSse("/api/acg/metric1/analyze", "solutions", onEvent);
+}
+
+async function streamSse(
+  url: string,
+  errorStep: string,
+  onEvent: (e: { event: string; data: any }) => void,
+): Promise<void> {
+  const res = await fetch(url, { method: "POST" });
   if (!res.ok || !res.body) {
     onEvent({
       event: "step",
-      data: { step: "solutions", status: "error", error: `HTTP ${res.status}` },
+      data: { step: errorStep, status: "error", error: `HTTP ${res.status}` },
     });
     return;
   }
@@ -439,3 +447,226 @@ async function streamAnalyze(
     }
   }
 }
+
+const METRIC2_CANDIDATES_KEY = ["acg", "metric2", "candidates"] as const;
+const METRIC2_OPTIONS_KEY = ["acg", "metric2", "options"] as const;
+const METRIC2_RESULTS_KEY = ["acg", "metric2", "results"] as const;
+const METRIC2_GRAPH_KEY = ["acg", "metric2", "graph"] as const;
+
+export function useM2Graph(enabled: boolean) {
+  return useQuery<GraphPayload, ApiError>({
+    queryKey: METRIC2_GRAPH_KEY,
+    queryFn: () => apiFetch<GraphPayload>("/api/acg/metric2/graph"),
+    enabled,
+    retry: false,
+  });
+}
+
+export interface M2Candidates {
+  nodes: string[];
+  goal: string | null;
+}
+
+export function useM2Candidates(enabled: boolean) {
+  return useQuery<M2Candidates, ApiError>({
+    queryKey: METRIC2_CANDIDATES_KEY,
+    queryFn: () => apiFetch<M2Candidates>("/api/acg/metric2/candidates"),
+    enabled,
+    retry: false,
+  });
+}
+
+export function useSetM2InitialState() {
+  const qc = useQueryClient();
+  return useMutation<{ saved: boolean }, ApiError, string[]>({
+    mutationFn: (nodes) =>
+      apiFetch<{ saved: boolean }>("/api/acg/metric2/initial-state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nodes }),
+      }),
+    onSuccess: () => {
+      qc.removeQueries({ queryKey: METRIC2_OPTIONS_KEY });
+      qc.removeQueries({ queryKey: METRIC2_RESULTS_KEY });
+      qc.invalidateQueries({ queryKey: METRIC2_GRAPH_KEY });
+      qc.removeQueries({ queryKey: ["acg", "metric2", "initial-plan"] });
+    },
+  });
+}
+
+export function useSetHeuristicM2() {
+  return useMutation<{ saved: boolean }, ApiError, "with" | "without">({
+    mutationFn: (choice) =>
+      apiFetch<{ saved: boolean }>("/api/acg/metric2/heuristic", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ choice }),
+      }),
+  });
+}
+
+export interface M2OptionsData {
+  options: { label: string; raw: string }[];
+}
+
+export function useM2Options(enabled: boolean) {
+  return useQuery<M2OptionsData, ApiError>({
+    queryKey: METRIC2_OPTIONS_KEY,
+    queryFn: () => apiFetch<M2OptionsData>("/api/acg/metric2/options"),
+    enabled,
+    retry: false,
+  });
+}
+
+export function useSetM2Option() {
+  return useMutation<{ saved: boolean }, ApiError, string>({
+    mutationFn: (raw) =>
+      apiFetch<{ saved: boolean }>("/api/acg/metric2/option", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ raw }),
+      }),
+  });
+}
+
+export interface M2PlanStep {
+  index: number;
+  action: string;
+}
+
+export interface M2PlanHighlights {
+  node_ids: string[];
+  edge_ids: string[];
+  cve_ids: string[];
+}
+
+export interface M2ResultsData {
+  explanation: string;
+  initial_plan: M2PlanStep[];
+  final_plan: M2PlanStep[];
+  initial_cost: number | null;
+  final_cost: number | null;
+  initial_highlights: M2PlanHighlights;
+  final_highlights: M2PlanHighlights;
+}
+
+export function useM2Results(enabled: boolean) {
+  return useQuery<M2ResultsData, ApiError>({
+    queryKey: METRIC2_RESULTS_KEY,
+    queryFn: () => apiFetch<M2ResultsData>("/api/acg/metric2/results"),
+    enabled,
+    retry: false,
+  });
+}
+
+const METRIC2_INITIAL_PLAN_KEY = ["acg", "metric2", "initial-plan"] as const;
+const METRIC2_INITIAL_PLAN_EXPLAIN_KEY = [
+  "acg",
+  "metric2",
+  "initial-plan",
+  "explain",
+] as const;
+
+export interface M2InitialPlanData {
+  steps: M2PlanStep[];
+  cost: number | null;
+  highlights: M2PlanHighlights;
+}
+
+export function useM2InitialPlan(enabled: boolean) {
+  return useQuery<M2InitialPlanData, ApiError>({
+    queryKey: METRIC2_INITIAL_PLAN_KEY,
+    queryFn: () => apiFetch<M2InitialPlanData>("/api/acg/metric2/initial-plan"),
+    enabled,
+    retry: false,
+  });
+}
+
+export function useExplainM2InitialPlan() {
+  const qc = useQueryClient();
+  return useMutation<{ explanation: string }, ApiError, void>({
+    mutationFn: () =>
+      apiFetch<{ explanation: string }>(
+        "/api/acg/metric2/initial-plan/explain",
+        { method: "POST" },
+      ),
+    onSuccess: (data) => {
+      qc.setQueryData(METRIC2_INITIAL_PLAN_EXPLAIN_KEY, data);
+    },
+  });
+}
+
+export function useCachedM2InitialPlanExplanation() {
+  return useQuery<{ explanation: string } | null, ApiError>({
+    queryKey: METRIC2_INITIAL_PLAN_EXPLAIN_KEY,
+    queryFn: async () => null,
+    enabled: false,
+    initialData: null,
+  });
+}
+
+export interface M2StepState {
+  status: "pending" | "started" | "completed" | "error";
+  returncode?: number;
+  stderr_tail?: string;
+  error?: string;
+}
+
+const M2_ANALYZE_STEPS = ["options_main", "options_normalize"] as const;
+const M2_CONTINUE_STEPS = ["solutions", "validation", "explanations"] as const;
+
+export interface UseM2Stream<S extends string> {
+  steps: Record<S, M2StepState>;
+  done: boolean;
+  active: boolean;
+  start: () => void;
+}
+
+function makeStreamHook<S extends string>(
+  url: string,
+  stepOrder: readonly S[],
+): () => UseM2Stream<S> {
+  return function useStream(): UseM2Stream<S> {
+    const initial = () =>
+      Object.fromEntries(
+        stepOrder.map((s) => [s, { status: "pending" } as M2StepState]),
+      ) as Record<S, M2StepState>;
+    const [steps, setSteps] = useState(initial);
+    const [done, setDone] = useState(false);
+    const [active, setActive] = useState(false);
+
+    const start = () => {
+      setSteps(initial());
+      setDone(false);
+      setActive(true);
+      void streamSse(url, stepOrder[0], ({ event, data }) => {
+        if (event === "step") {
+          setSteps((prev) => ({
+            ...prev,
+            [data.step]: {
+              status: data.status,
+              returncode: data.returncode ?? undefined,
+              stderr_tail: data.stderr_tail,
+              error: data.error ?? undefined,
+            },
+          }));
+          if (data.status === "error") setActive(false);
+        } else if (event === "done") {
+          setDone(true);
+          setActive(false);
+        }
+      });
+    };
+
+    return { steps, done, active, start };
+  };
+}
+
+export const useM2AnalyzeStream = makeStreamHook(
+  "/api/acg/metric2/analyze",
+  M2_ANALYZE_STEPS,
+);
+export const useM2ContinueStream = makeStreamHook(
+  "/api/acg/metric2/continue",
+  M2_CONTINUE_STEPS,
+);

@@ -77,7 +77,7 @@ export default function PlanPage() {
 
   if (!pddlReady) {
     return (
-      <div className="max-w-6xl mx-auto space-y-4">
+      <div className="w-full space-y-4">
         <Header />
         <div className="rounded-md border border-amber-400 bg-amber-50/70 p-4 text-sm text-amber-900 flex items-start gap-2">
           <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
@@ -94,7 +94,7 @@ export default function PlanPage() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6">
+    <div className="w-full space-y-6">
       <Header />
 
       <section className="rounded-md border bg-card p-4 space-y-4">
@@ -194,7 +194,7 @@ function MetricNav({ metric1Disabled }: { metric1Disabled?: string }) {
           to="/acg/metric2"
           label="Metric 2"
           icon={BarChart3}
-          disabledReason="Metric 2 not yet available"
+          disabledReason={metric1Disabled}
         />
       </div>
     </section>

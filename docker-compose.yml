@@ -1,18 +1,57 @@
-version: '3.8'
+# docker-compose.yml — iEXAM Toolset.
+#
+# Two services:
+#   api  — FastAPI on 8000; vendored Fast Downward + ForbidIterative built
+#          fresh for Linux during image build.
+#   web  — nginx serving the built Vite SPA on 8080, proxying /api to api.
+#
+# Usage:
+#   1. Put your LLM key in .env (OPENAI_API_KEY=... or NVIDIA_API_KEY=...).
+#   2. docker compose up --build
+#   3. Open http://localhost:8080
+#
+# Notes:
+#   - `.env` at repo root is auto-loaded by compose for variable interpolation
+#     AND passed into the api container via `env_file`.
+#   - The api container wipes Backend/pages/data/, Backend/pddl/, and
+#     Backend/pages/_build_plan/results/ on every start so the sidebar
+#     begins locked at the Start page. Mount a named volume on those paths
+#     if you want uploaded datasets to survive container restarts.
+
 services:
-  iexam:
-    build: .
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: iexam-api
+    env_file:
+      - .env
+    environment:
+      # FastAPI/uvicorn worker setup; override here, not in code.
+      PYTHONUNBUFFERED: "1"
     ports:
+      # Only published so you can hit the api directly during debugging.
+      # The web service reaches it via the compose network as http://api:8000.
       - "8000:8000"
     volumes:
-      - ./Logs:/app/Logs      # persist logs outside container
-    environment:
-      - PYTHONUNBUFFERED=1    # ensures logs stream in real time
-    env_file:
-      - .venv
-    restart: unless-stopped
+      # Persist logs to host for easy tailing.
+      - ./Logs:/app/Logs
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health').status==200 else 1)"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 20s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    container_name: iexam-web
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    restart: unless-stopped

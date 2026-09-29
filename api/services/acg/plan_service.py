@@ -21,6 +21,7 @@ from api.core.config import (
 )
 from api.core.errors import InputValidationError, NotFoundError
 from api.services.acg import dataset_service, pddl_service
+from api.services.acg.pddl_service import curate
 
 EXPLANATION_FILE = DATA_DIR.parent / "_build_plan" / "results" / "explanation_for_plan.txt"
 GOAL_FILE = DATA_DIR / "goal.txt"
@@ -38,10 +39,27 @@ def list_goals() -> list[str]:
     """Return candidate goal node names (every non-attacker node)."""
     nodes = dataset_service.require_slot("nodes")
     return [
-        str(attrs.get("name"))
-        for attrs in nodes.values()
-        if attrs.get("name") and attrs.get("name") != "Attacker"
+        label
+        for nid, label in curate.node_labels(nodes).items()
+        if nodes[nid].get("name") and nodes[nid].get("name") != "Attacker"
     ]
+
+
+def unreachable_goals() -> list[str]:
+    """Goal labels with no directed edge path from n0 through nodes that have
+    CVEs (the only way the domain lets the attacker advance)."""
+    nodes = dataset_service.read_slot("nodes") or {}
+    edges = dataset_service.read_slot("edges") or {}
+    cve_in_node = dataset_service.read_slot("cve_in_node") or {}
+    reach, frontier = {"n0"}, ["n0"]
+    while frontier:
+        src = frontier.pop()
+        for s, t in edges.values():
+            if s == src and t not in reach and cve_in_node.get(t):
+                reach.add(t)
+                frontier.append(t)
+    labels = curate.node_labels(nodes)
+    return [labels[nid] for nid in nodes if nid not in reach and nid != "n0"]
 
 
 def get_current_goal() -> str | None:
@@ -146,16 +164,11 @@ def clear_goal() -> None:
 
 # ---------- Optimal plan ----------
 
-def _format_for_pddl(value: str) -> str:
-    return value.replace(" ", "-").replace(".", "-dot-").lower()
+_format_for_pddl = curate.pddl_token
 
 
 def _node_id_by_name(nodes: dict, name: str) -> str | None:
-    norm = name.strip().lower()
-    for nid, attrs in nodes.items():
-        if str(attrs.get("name", "")).strip().lower() == norm:
-            return nid
-    return None
+    return curate.node_id_for(nodes, name)
 
 
 def _extract_highlights(steps: list[str], goal_name: str | None) -> dict:
@@ -170,7 +183,7 @@ def _extract_highlights(steps: list[str], goal_name: str | None) -> dict:
     edges = dataset_service.read_slot("edges") or {}
     cves = dataset_service.read_slot("cves") or {}
 
-    fmt_to_node = {_format_for_pddl(str(a.get("name", nid))): nid for nid, a in nodes.items()}
+    fmt_to_node = {tok: nid for nid, tok in curate.node_tokens(nodes).items()}
     fmt_to_cve = {_format_for_pddl(cid): cid for cid in cves}
 
     def edge_id_between(src_id: str, tgt_id: str) -> str | None:
@@ -298,6 +311,16 @@ def run_optimal_plan() -> dict:
     # Fast Downward returns non-zero even on success in some configs; check the
     # plan file as the source of truth.
     if not PLAN_TXT.exists() or PLAN_TXT.stat().st_size == 0:
+        # Fast Downward exit 12 = task proven unsolvable. In this domain that
+        # means no chain of connectivity edges + CVEs leads from the Attacker
+        # to the goal — a property of the uploaded network, not a bug.
+        if completed.returncode == 12:
+            raise InputValidationError(
+                f"Goal '{get_current_goal()}' is unreachable: no attack path from "
+                "the Attacker through connected, vulnerable nodes reaches it. "
+                "Pick another goal or check connectivity-edge.json / cve-in-node.json.",
+                details={"returncode": 12, "unreachable_goals": unreachable_goals()},
+            )
         raise InputValidationError(
             "Planner produced no plan",
             details={

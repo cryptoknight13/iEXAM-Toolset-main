@@ -62,17 +62,17 @@ def generate_explanations(validation_file, prompt_file, temp_combined_file):
         print(f"An error occurred while writing to the temporary file: {e}")
         return None
 
-    # Generate the explanation
-    try:
-        explanation = process_explanation_file(temp_combined_file)
-        if explanation is None:
-            print("No explanation generated.")
-            explanation = "No explanation generated."
-        print(f"Generated explanation: {explanation}")
-    except Exception as e:
-        print(f"An error occurred while generating the explanation: {e}")
-        return None
-
+    # Generate the explanation. Do NOT swallow exceptions — propagate so the
+    # caller's subprocess exits non-zero and the SSE stream surfaces the
+    # actual upstream error (missing API key, 401, network drop) instead of
+    # silently writing an empty all_explanations.txt.
+    explanation = process_explanation_file(temp_combined_file)
+    if explanation is None:
+        raise RuntimeError(
+            "process_explanation_file returned None — LLM call produced no "
+            "content."
+        )
+    print(f"Generated explanation: {explanation}")
     return explanation
 
 def save_results_to_single_file(result, result_file):

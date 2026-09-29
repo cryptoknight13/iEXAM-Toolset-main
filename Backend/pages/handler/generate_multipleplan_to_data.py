@@ -24,6 +24,9 @@ import json
 import re
 import glob
 import shutil
+import sys as _sys
+_sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "handler"))
+import curate  # noqa: E402  # shared node-token / CVE-field curation
 from typing import List, Tuple, Dict, Optional
 
 # --- Absolute paths ---
@@ -167,6 +170,9 @@ def aggregate_plans(plan_files: List[str], base_dir: str, out_dir: str, include_
         if nm:
             name_to_nid[nm] = nid
         name_to_nid[nid] = nid
+    # PDDL tokens (disambiguated "name-nid" when hostnames repeat).
+    for nid, tok in curate.node_tokens(base_nodes).items():
+        name_to_nid[tok] = nid
 
     # attacker id
     attacker_nid = name_to_nid.get("attacker") or ("n0" if "n0" in base_nodes else None)
