@@ -9,7 +9,7 @@ interface Props {
   failures?: Failure[];
 }
 
-const EXPLANATION_MODEL = "nvidia/llama-3.3-nemotron-super-49b-v1.5";
+const EXPLANATION_MODEL = "nvidia/nemotron-3-ultra-550b-a55b";
 
 function stripExplanationPrefix(text: string): string {
   return text.replace(

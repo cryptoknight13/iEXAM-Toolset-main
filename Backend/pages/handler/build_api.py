@@ -10,8 +10,8 @@ LLM_RETRY_BACKOFF_SECONDS = 2.0
 # accepted so a single .env entry works for both the FastAPI service and the
 # Backend metric pipelines invoked as subprocesses.
 DEFAULT_BASE_URL = "https://integrate.api.nvidia.com/v1"
-DEFAULT_EXPLANATION_MODEL = "nvidia/llama-3.3-nemotron-super-49b-v1.5"
-DEFAULT_OPTIONS_MODEL = "nvidia/llama-3.1-nemotron-70b-instruct"
+DEFAULT_EXPLANATION_MODEL = "nvidia/nemotron-3-ultra-550b-a55b"
+DEFAULT_OPTIONS_MODEL = "nvidia/nemotron-3-ultra-550b-a55b"
 
 
 def _resolve_api_key() -> str:
@@ -107,6 +107,7 @@ def process_explanation_file(file_path):
         presence_penalty=0,
         stream=True,
         extra_body={
+            "reasoning_effort": "low",
             "chat_template_kwargs": {"enable_thinking": False},
         },
     )
@@ -134,7 +135,11 @@ def process_options_file(file_path):
         model=model,
         messages=[{"role": "user", "content": message_content}],
         temperature=0.5,
-        top_p=1,
+        top_p=0.95,
         max_tokens=1024,
         stream=True,
+        extra_body={
+            "reasoning_effort": "low",
+            "chat_template_kwargs": {"enable_thinking": False},
+        },
     )
